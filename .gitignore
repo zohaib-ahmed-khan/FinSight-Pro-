@@ -1,0 +1,27 @@
+# Virtual environments (including zohaib/)
+zohaib/
+venv/
+.venv/
+env/
+
+# Environment variables & secrets
+.env
+.env.local
+.env.*.local
+
+# Python cache & compiled files
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+
+# Streamlit local secrets & cache
+.streamlit/secrets.toml
+
+# IDE & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
