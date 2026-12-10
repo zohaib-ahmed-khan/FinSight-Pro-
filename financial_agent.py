@@ -16,6 +16,89 @@ load_dotenv()
 DEFAULT_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
 
 
+def fetch_stock_snapshot(ticker: str) -> str:
+    """Reliable live stock price, 52-week range, and market metadata fallback for Cloud deployments."""
+    symbol = (ticker or "").strip().upper()
+    if not symbol:
+        return "No ticker provided."
+
+    headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+        ),
+        "Accept": "application/json",
+    }
+
+    # 1. Primary resilient endpoint: Yahoo Finance v8 Chart Meta (works reliably on cloud IPs)
+    try:
+        chart_url = (
+            f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(symbol)}"
+            "?range=5d&interval=1d"
+        )
+        req = urllib.request.Request(chart_url, headers=headers)
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            payload = json.loads(resp.read().decode("utf-8", errors="ignore"))
+
+        result = ((payload.get("chart") or {}).get("result") or [None])[0]
+        if result:
+            meta = result.get("meta") or {}
+            price = meta.get("regularMarketPrice")
+            prev_close = meta.get("chartPreviousClose") or meta.get("previousClose")
+            high_52w = meta.get("fiftyTwoWeekHigh")
+            low_52w = meta.get("fiftyTwoWeekLow")
+            day_high = meta.get("regularMarketDayHigh")
+            day_low = meta.get("regularMarketDayLow")
+            volume = meta.get("regularMarketVolume")
+            currency = meta.get("currency") or "USD"
+            exchange = meta.get("fullExchangeName") or meta.get("exchangeName") or "Market"
+            long_name = meta.get("longName") or meta.get("shortName") or symbol
+
+            change_str = "N/A"
+            if isinstance(price, (int, float)) and isinstance(prev_close, (int, float)) and prev_close:
+                diff = price - prev_close
+                pct = (diff / prev_close) * 100
+                change_str = f"{diff:+.2f} ({pct:+.2f}%)"
+
+            lines = [
+                f"Company: {long_name} ({symbol})",
+                f"Exchange / Currency: {exchange} | {currency}",
+                f"Live / Latest Share Price: {price} {currency}",
+                f"Change vs Previous Close: {change_str}",
+                f"Day Range: {day_low} - {day_high} {currency}",
+                f"52-Week Range: {low_52w} - {high_52w} {currency}",
+                f"Latest Volume: {volume}",
+                "Source: Yahoo Finance Market Feed",
+            ]
+            return "\n".join(lines)
+    except Exception:
+        pass
+
+    # 2. Secondary fallback: Yahoo Finance quote/search endpoint
+    try:
+        search_url = (
+            "https://query2.finance.yahoo.com/v1/finance/search?q="
+            + urllib.parse.quote(symbol)
+            + "&quotesCount=1&newsCount=0"
+        )
+        req = urllib.request.Request(search_url, headers=headers)
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        quotes = data.get("quotes") or []
+        if quotes:
+            q = quotes[0]
+            return (
+                f"Company: {q.get('longname') or q.get('shortname') or symbol} ({symbol})\n"
+                f"Exchange: {q.get('exchDisp') or q.get('exchange')}\n"
+                f"Sector / Industry: {q.get('sectorDisp', 'N/A')} / {q.get('industryDisp', 'N/A')}\n"
+                "Note: Real-time quote feed temporarily throttled; basic profile retrieved."
+            )
+    except Exception as exc:
+        return f"Unable to retrieve snapshot for {symbol}: {exc}"
+
+    return f"No market snapshot found for {symbol}."
+
+
 def fetch_financial_news(query: str, max_results: int = 4) -> str:
     """Lightweight news lookup using Yahoo Finance RSS / search API without lxml."""
     clean_query = (query or "").strip()
@@ -24,6 +107,12 @@ def fetch_financial_news(query: str, max_results: int = 4) -> str:
 
     limit = max(1, min(int(max_results or 4), 6))
     items = []
+    headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+        )
+    }
 
     # 1. Try Yahoo Finance RSS feed for query/ticker
     try:
@@ -32,7 +121,7 @@ def fetch_financial_news(query: str, max_results: int = 4) -> str:
             + urllib.parse.quote(clean_query)
             + "&region=US&lang=en-US"
         )
-        req = urllib.request.Request(rss_url, headers={"User-Agent": "Mozilla/5.0"})
+        req = urllib.request.Request(rss_url, headers=headers)
         with urllib.request.urlopen(req, timeout=8) as resp:
             xml_bytes = resp.read()
         root = ET.fromstring(xml_bytes)
@@ -53,7 +142,7 @@ def fetch_financial_news(query: str, max_results: int = 4) -> str:
                 + urllib.parse.quote(clean_query)
                 + f"&newsCount={limit}&quotesCount=0"
             )
-            req = urllib.request.Request(search_url, headers={"User-Agent": "Mozilla/5.0"})
+            req = urllib.request.Request(search_url, headers=headers)
             with urllib.request.urlopen(req, timeout=8) as resp:
                 data = json.loads(resp.read().decode("utf-8", errors="ignore"))
             for news in (data.get("news") or [])[:limit]:
@@ -92,21 +181,23 @@ def build_financial_agents(model_id=DEFAULT_MODEL):
         role="Use financial data tools to examine prices, fundamentals, and analyst estimates.",
         model=Groq(id=model_id),
         tools=[
+            fetch_stock_snapshot,
             YFinanceTools(
                 enable_stock_price=True,
                 enable_company_info=True,
                 enable_stock_fundamentals=True,
                 enable_analyst_recommendations=True,
-                enable_company_news=True,
+                enable_company_news=False,
                 enable_historical_prices=False,
-            )
+            ),
         ],
         instructions=[
-            "Use financial tools for numerical market claims, never model memory.",
-            "Identify ticker, currency, and data date when available.",
+            "Always call fetch_stock_snapshot first for reliable live price, daily change, and 52-week high/low.",
+            "Then call YFinanceTools for fundamentals (P/E, Market Cap, EPS) if available.",
+            "If YFinanceTools returns N/A or None for some fundamentals, present all retrieved metrics from fetch_stock_snapshot cleanly and note which extra fundamentals were unavailable.",
+            "Identify ticker, currency, and exchange clearly.",
             "Use compact Markdown tables for comparable numbers.",
-            "Explain finance terms simply for beginners.",
-            "Separate confirmed observations, analyst opinions, and missing/delayed data (especially PSX '.KA').",
+            "Explain finance terms simply in 1-2 lines for beginners.",
             "Keep responses concise to save token budget.",
         ],
         markdown=True,
@@ -117,16 +208,13 @@ def build_financial_agents(model_id=DEFAULT_MODEL):
         role="Assess price context, news tone, and key downside risks without giving trade advice.",
         model=Groq(id=model_id),
         tools=[
-            YFinanceTools(
-                enable_stock_price=True,
-                enable_company_news=True,
-            ),
+            fetch_stock_snapshot,
             fetch_financial_news,
         ],
         instructions=[
-            "Evaluate trend/volatility context, news sentiment tone, and main risks from retrieved data.",
+            "Use fetch_stock_snapshot and fetch_financial_news to evaluate trend/volatility context, news sentiment tone, and main downside risks.",
             "Never recommend buying, selling, or executing any trade.",
-            "State clearly when data is missing or incomplete.",
+            "State clearly when any data point is missing or incomplete.",
             "Keep output brief and structured.",
         ],
         markdown=True,
