@@ -1,107 +1,111 @@
+```markdown
 <div align="center">
 
-<img src="finsight_logo.jpg" alt="FinSight Pro Logo" width="110" />
+<img src="Gemini_Generated_Image_debd8ydebd8ydebd.jpeg" alt="FinSight Pro Emblem" width="120" style="border-radius: 16px;" />
 
-# 📈 FinSight Pro
-### Multi-Agent Financial Research Desk (USA + Pakistan PSX)
+<h1>FinSight Pro</h1>
+<p><strong>Multi-Agent Equity &amp; Financial Research Terminal &nbsp;•&nbsp; USA (NASDAQ / NYSE) + Pakistan (PSX)</strong></p>
+<p><em>Autonomous specialist research orchestration, live market telemetry, normalized cross-peer analytics, and one-click executive PDF reporting.</em></p>
 
-**Institutional-grade equity intelligence powered by autonomous AI specialists, live market telemetry, and one-click executive reporting.**
-
-[![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
-[![Streamlit](https://img.shields.io/badge/Streamlit-HUD_UI-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)](https://streamlit.io)
-[![Agno](https://img.shields.io/badge/Agno-Multi--Agent_Framework-0D9488?style=for-the-badge)](https://github.com/agno-agi/agno)
-[![Groq](https://img.shields.io/badge/Groq-Ultra--Fast_Inference-F59E0B?style=for-the-badge)](https://groq.com)
-[![Yahoo Finance](https://img.shields.io/badge/Market_Data-USA_%2B_PSX-0284C7?style=for-the-badge)](https://finance.yahoo.com)
-
----
+<p>
+  <img src="https://img.shields.io/badge/Python-3.11-0F172A?style=for-the-badge&logo=python&logoColor=38BDF8" alt="Python 3.11" />
+  <img src="https://img.shields.io/badge/Orchestration-Agno_Multi--Agent-042F2E?style=for-the-badge&logoColor=2DD4BF" alt="Agno" />
+  <img src="https://img.shields.io/badge/Inference-Groq_LPU-1E1B4B?style=for-the-badge&logoColor=F59E0B" alt="Groq" />
+  <img src="https://img.shields.io/badge/Market_Feed-Yahoo_Finance-082F49?style=for-the-badge&logoColor=34D399" alt="Yahoo Finance" />
+  <img src="https://img.shields.io/badge/Reporting-FPDF2_Executive_Export-172554?style=for-the-badge&logoColor=60A5FA" alt="FPDF2" />
+</p>
 
 </div>
 
-## 🌐 1. What Is FinSight Pro?
+---
 
-**FinSight Pro** is an end-to-end **Multi-Agent Equity Research Terminal** designed to analyze publicly traded companies across both **United States markets (NASDAQ / NYSE)** and the **Pakistan Stock Exchange (PSX — `.KA` tickers)**.
+## ◈ 01 &nbsp;|&nbsp; Executive Overview
 
-Instead of relying on a single generic AI prompt, FinSight Pro orchestrates a **4-role autonomous research desk**—three domain-focused specialist agents reporting to a lead Research Coordinator—paired with deterministic market charts, live tool-call audit logs, and instant PDF/Markdown executive report exports.
+**FinSight Pro** is an institutional-grade **Multi-Agent Financial Research Desk** engineered to evaluate publicly listed equities across both **United States exchanges (NASDAQ / NYSE)** and the **Pakistan Stock Exchange (PSX — `.KA` tickers)** inside a single unified terminal.
+
+Rather than relying on a single monolithic prompt, FinSight Pro deploys a **four-role autonomous research desk**—three domain-calibrated specialist agents supervised by a lead Synthesis Coordinator—paired with deterministic market charting, live tool-call audit trails, and instant executive PDF/Markdown report generation.
+
+> **Core Thesis:** Financial research requires division of labor, verifiable market feeds, and strict peer-group normalization—not unverified chat summaries.
 
 ---
 
-## 🎯 2. Why Was It Built? (The Problem)
+## ◈ 02 &nbsp;|&nbsp; The Market Gap &amp; Problem Statement
 
-Retail investors, financial analysts, and cross-border portfolio researchers face three major bottlenecks every day:
+Analysts, cross-border investors, and wealth-tech teams routinely encounter three structural friction points:
 
-1. **Fragmented Research Workflow:** Checking fundamentals on one platform, scanning breaking news on another, and manually building peer comparisons wastes hours per ticker.
-2. **Single-Prompt AI Hallucinations:** Asking a standard LLM *"Should I look at NVDA or SYS.KA?"* often produces outdated numbers, mixed currencies, or unverified claims with zero visibility into where the data came from.
-3. **Lack of Cross-Market Coverage:** Most modern AI finance demos only support U.S. equities and ignore emerging markets like the **Pakistan Stock Exchange (PSX)**.
+* **Fragmented Intelligence Workflows:** Pulling valuation ratios on one terminal, tracking corporate news catalysts on another, and manually normalizing peer returns wastes hours per company.
+* **Single-LLM Hallucination Risk:** Asking a standard conversational model to compare equities often yields stale figures, mixed currencies, or ungrounded claims with zero auditability.
+* **Emerging Market Blind Spots:** Nearly all modern AI finance tools focus exclusively on U.S. equities while overlooking high-interest regional exchanges such as the **Pakistan Stock Exchange (PSX)**.
 
 ---
 
-## ⚡ 3. Why FinSight Pro Is Different From Normal AI
+## ◈ 03 &nbsp;|&nbsp; Why FinSight Pro Outperforms Standard AI Chatbots
 
-| Dimension | Standard AI Chatbot (ChatGPT / Generic LLM) | FinSight Pro (Multi-Agent Research Desk) |
+| Evaluation Criteria | Standard AI Chatbot (Generic LLM) | FinSight Pro (Multi-Agent Research Desk) |
 | :--- | :--- | :--- |
-| **Architecture** | Single monolithic model answering everything at once | **3 Specialist Agents + 1 Lead Coordinator** dividing fundamentals, news, and risk |
-| **Live Market Data** | Relies on static training memory or generic web snippets | Pulls live prices, valuation metrics, and moving averages (`MA20` / `MA50`) via **Yahoo Finance** |
-| **Transparency & Audit** | "Black box" text with no proof of tool execution | Dedicated **Actual Agent Activity** tab exposing exact tool calls, arguments, and raw outputs |
-| **Peer Comparison** | Often mixes incompatible metrics or currencies | Enforces **strict same-market peer matching** (USA vs USA, PSX vs PSX) with normalized `%` charts |
-| **Deliverable Output** | Plain chat text you have to manually format | One-click **Executive PDF Report** (`FPDF2`) and **Markdown Research Note** |
+| **Execution Architecture** | Single generalist model answering every dimension at once | **3 Specialist Agents + 1 Lead Coordinator** isolating fundamentals, news, and risk |
+| **Market Data Grounding** | Relies on static training weights or generic web snippets | Queries live prices, ratios, and moving averages (`MA20` / `MA50`) directly via **Yahoo Finance** |
+| **Auditability &amp; Trust** | "Black-box" prose with no visibility into data retrieval | Dedicated **Actual Agent Activity** inspector exposing exact tool calls, arguments, and raw outputs |
+| **Peer Benchmarking** | Frequently mixes incompatible currencies and metrics | Enforces **strict same-market peer pairing** (USA vs. USA, PSX vs. PSX) with `0%`-indexed normalized charts |
+| **Client-Ready Output** | Unformatted chat text requiring manual cleanup | One-click **Executive PDF Report** (`FPDF2`) and structured **Markdown Research Note** |
 
 ---
 
-## 💼 4. Real-World Use Cases & Business Impact
+## ◈ 04 &nbsp;|&nbsp; Real-World Applications &amp; Commercial Value
 
-* **Equity Research Analysts & Boutique Desks:** Cut initial company screening and peer benchmarking time from hours to under 30 seconds with auditable sources.
-* **Cross-Border & Diaspora Investors:** Track both U.S. tech/blue-chip leaders (`NVDA`, `AAPL`, `MSFT`, `JPM`) and top PSX equities (`SYS.KA`, `MEBL.KA`, `OGDC.KA`, `LUCK.KA`) inside one unified terminal.
-* **FinTech & B2B SaaS Teams:** Serves as a production-ready blueprint for white-label wealth-tech assistants, automated client briefing generators, and compliant research copilots.
-* **Finance Students & Educators:** Demonstrates how multi-agent orchestration, deterministic Python charting, and human-in-the-loop verification work together in real financial workflows.
+* **Equity Research &amp; Advisory Desks:** Compresses initial company screening, news synthesis, and peer benchmarking from hours into seconds with verifiable tool logs.
+* **Cross-Border &amp; Diaspora Portfolio Tracking:** Enables seamless analysis of U.S. technology and blue-chip leaders (`NVDA`, `AAPL`, `MSFT`, `JPM`) alongside flagship PSX equities (`SYS.KA`, `MEBL.KA`, `OGDC.KA`, `LUCK.KA`).
+* **White-Label FinTech &amp; B2B SaaS Blueprint:** Demonstrates production patterns for wealth-management copilots, automated client research briefings, and compliant multi-agent orchestration.
+* **Quantitative &amp; Academic Training:** Illustrates clean separation between **LLM reasoning** (narrative synthesis) and **deterministic Python execution** (historical price series and moving averages).
 
 ---
 
-## 🏗️ 5. System Architecture
+## ◈ 05 &nbsp;|&nbsp; Multi-Agent System Architecture
 
 ```text
-                  USER RESEARCH QUERY (Single Ticker or Same-Market A vs B)
-                                             │
-                                             ▼
-                         ┌───────────────────────────────────────┐
-                         │       AGNO TEAM COORDINATOR           │
-                         │   (Task Routing & Report Synthesis)   │
-                         └───────┬───────────┬───────────┬───────┘
-                                 │           │           │
-                 ┌───────────────┘           │           └───────────────┐
-                 ▼                           ▼                           ▼
-   ┌──────────────────────────┐ ┌──────────────────────────┐ ┌──────────────────────────┐
-   │   STOCK DATA SPECIALIST  │ │     NEWS SPECIALIST      │ │ RISK & SENTIMENT ANALYST │
-   │  • Live Price & Ratios   │ │  • Breaking Headlines    │ │  • Volatility & Downside │
-   │  • Fundamentals & Trends │ │  • Source Dates & Links  │ │  • Market Tone & Catalysts│
-   └─────────────┬────────────┘ └─────────────┬────────────┘ └─────────────┬────────────┘
-                 │                            │                            │
-                 └────────────────────────────┼────────────────────────────┘
-                                              ▼
-                     ┌─────────────────────────────────────────────────┐
-                     │        SYNTHESIZED EXECUTIVE BRIEFING           │
-                     │  • Live Tool-Call Audit Trail                   │
-                     │  • Normalized % Comparison & MA20/MA50 Charts   │
-                     │  • One-Click PDF & Markdown Report Export       │
-                     └─────────────────────────────────────────────────┘
+               USER RESEARCH BRIEF (Single Equity or Same-Market A vs. B)
+                                           │
+                                           ▼
+                      ┌─────────────────────────────────────────┐
+                      │         AGNO TEAM COORDINATOR           │
+                      │    (Task Delegation & Synthesis Desk)   │
+                      └──────┬─────────────┬─────────────┬──────┘
+                             │             │             │
+              ┌──────────────┘             │             └──────────────┐
+              ▼                            ▼                            ▼
+┌───────────────────────────┐┌───────────────────────────┐┌───────────────────────────┐
+│   STOCK DATA SPECIALIST   ││      NEWS SPECIALIST      ││ RISK & SENTIMENT ANALYST  │
+│ ▸ Live Price & Valuation  ││ ▸ Breaking News & Filings ││ ▸ Volatility & Downside   │
+│ ▸ Fundamentals & Ratios   ││ ▸ Timestamped Citations   ││ ▸ Catalyst & Tone Audit   │
+└─────────────┬─────────────┘└─────────────┬─────────────┘└─────────────┬─────────────┘
+              │                            │                            │
+              └────────────────────────────┼────────────────────────────┘
+                                           ▼
+                  ┌─────────────────────────────────────────────────┐
+                  │         SYNTHESIZED EXECUTIVE RESEARCH          │
+                  │  ▸ Full Tool-Call & Observation Audit Log       │
+                  │  ▸ Normalized % Peer Chart & MA20/MA50 Overlay  │
+                  │  ▸ One-Click Branded PDF & Markdown Export      │
+                  └─────────────────────────────────────────────────┘
 
 ```
 
 ---
 
-## ✨ 6. Key Features
+## ◈ 06  |  Core Capabilities
 
-* **Dual-Market Coverage (53+ Built-In Tickers + Custom Support):** Pre-loaded catalog of **23 major U.S. stocks** and **30 leading Pakistan (PSX) companies**, plus custom ticker input.
-* **Smart Same-Market Peer Comparison:** Automatically pairs U.S. stocks with U.S. peers and PSX stocks with PSX peers, normalizing historical returns from `0%` on Day 1 for fair visual comparison.
-* **Deterministic Market Charts:** Direct Python-to-Yahoo-Finance historical price charts with toggleable **20-day (MA20)** and **50-day (MA50)** moving averages.
-* **Actual Agent Activity Inspector:** Full transparency into every specialist agent's sub-response, tool arguments, and truncated raw observations.
-* **Executive Report Generator:** Exports clean, branded `.pdf` research reports and `.md` briefing notes in one click.
-* **Secure API Key Handling:** Automatically loads `GROQ_API_KEY` from `.env` in the background while allowing optional override in the sidebar.
+* **Dual-Market Coverage (53+ Curated Tickers + Custom Input):** Built-in catalog of **23 major U.S. equities** and **30 leading Pakistan (PSX) companies**, plus custom ticker lookup.
+* **Same-Market Peer Normalization:** Automatically restricts comparisons to peers within the same exchange (`USA vs. USA` or `PSX vs. PSX`) and indexes returns from `0.00%` on Day 1 for fair visual comparison.
+* **Deterministic Technical Charting:** Direct Python-to-Yahoo-Finance historical price charts with toggleable **20-Day (MA20)** and **50-Day (MA50)** moving averages.
+* **Transparent Evidence Inspector:** Displays every specialist agent's individual contribution alongside exact tool names, parameters, and truncated observations.
+* **Executive Report Export:** Generates clean, branded `.pdf` research reports and `.md` briefing notes in a single click.
+* **Zero-Exposure Key Management:** Silently reads `GROQ_API_KEY` from environment variables while supporting optional sidebar overrides.
 
 ---
 
-## 🚀 7. Quick Start (Run Locally)
+## ◈ 07  |  Local Deployment Guide
 
-### 1. Clone the Repository
+### Step 1 — Clone the Repository
 
 ```bash
 git clone [https://github.com/YOUR_USERNAME/FinSight-Pro.git](https://github.com/YOUR_USERNAME/FinSight-Pro.git)
@@ -109,34 +113,36 @@ cd FinSight-Pro
 
 ```
 
-### 2. Create & Activate a Virtual Environment
+### Step 2 — Create & Activate a Virtual Environment
 
 ```bash
 python -m venv venv
+
 # Windows:
 venv\Scripts\activate
+
 # macOS / Linux:
 source venv/bin/activate
 
 ```
 
-### 3. Install Dependencies
+### Step 3 — Install Dependencies
 
 ```bash
 pip install -r requirements.txt
 
 ```
 
-### 4. Configure Environment Variables
+### Step 4 — Configure Environment Variables
 
-Create a `.env` file in the root directory (see `.env.example`):
+Create a `.env` file in the root directory (refer to `.env.example`):
 
 ```env
 GROQ_API_KEY=your_groq_api_key_here
 
 ```
 
-### 5. Launch the Terminal
+### Step 5 — Launch FinSight Pro
 
 ```bash
 streamlit run playground.py
@@ -145,12 +151,12 @@ streamlit run playground.py
 
 ---
 
-## ⚠️ Disclaimer
+## ◈ 08  |  Regulatory & Educational Disclaimer
 
-> **Educational & Informational Use Only:** FinSight Pro is an AI-assisted financial research demonstration. Market figures, news feeds, and agent outputs may be delayed, incomplete, or inaccurate. Nothing generated by this application constitutes personalized investment, legal, or tax advice. Always verify data independently before making financial decisions.
+> **For Educational & Research Purposes Only:** FinSight Pro is an AI-assisted financial research terminal built for informational and analytical demonstration. Market quotes, news feeds, and synthesized outputs may be delayed, incomplete, or inaccurate. Nothing produced by this software constitutes personalized investment, legal, or tax advice. Always verify market figures independently before making financial decisions.
 
 ---
 
 **Engineered by Zohaib Ahmed Khan**
 
-*Built with Agno • Groq • Streamlit • Yahoo Finance • FPDF2*
+*Agno Multi-Agent Framework  •  Groq LPU Inference  •  Streamlit  •  Yahoo Finance  •  FPDF2*
