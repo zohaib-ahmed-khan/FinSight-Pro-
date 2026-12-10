@@ -1,7 +1,8 @@
-```markdown
 <div align="center">
 
-<img src="Gemini_Generated_Image_debd8ydebd8ydebd.jpeg" alt="FinSight Pro Emblem" width="120" style="border-radius: 16px;" />
+<p align="center">
+  <img src="https://raw.githubusercontent.com/zohaib-ahmed-khan/FinSight-Pro-/main/Gemini_Generated_Image_debd8ydebd8ydebd.jpeg" alt="FinSight Pro Emblem" width="120" style="border-radius: 16px;" />
+</p>
 
 <h1>FinSight Pro</h1>
 <p><strong>Multi-Agent Equity &amp; Financial Research Terminal &nbsp;•&nbsp; USA (NASDAQ / NYSE) + Pakistan (PSX)</strong></p>
@@ -108,8 +109,8 @@ Analysts, cross-border investors, and wealth-tech teams routinely encounter thre
 ### Step 1 — Clone the Repository
 
 ```bash
-git clone [https://github.com/YOUR_USERNAME/FinSight-Pro.git](https://github.com/YOUR_USERNAME/FinSight-Pro.git)
-cd FinSight-Pro
+git clone [https://github.com/zohaib-ahmed-khan/FinSight-Pro-.git](https://github.com/zohaib-ahmed-khan/FinSight-Pro-.git)
+cd FinSight-Pro-
 
 ```
 
