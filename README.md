@@ -156,6 +156,11 @@ streamlit run playground.py
 
 > **For Educational & Research Purposes Only:** FinSight Pro is an AI-assisted financial research terminal built for informational and analytical demonstration. Market quotes, news feeds, and synthesized outputs may be delayed, incomplete, or inaccurate. Nothing produced by this software constitutes personalized investment, legal, or tax advice. Always verify market figures independently before making financial decisions.
 
+> ## ◈ 09 &nbsp;|&nbsp; Intellectual Property &amp; License
+
+**Copyright © 2026 Zohaib Ahmed Khan — All Rights Reserved.**  
+This repository is made visible strictly for portfolio, academic, and technical evaluation purposes. Commercial use, redistribution, white-labeling, or hosted deployment without explicit written authorization from the author is strictly prohibited. See the [`LICENSE`](LICENSE) file for full terms.
+
 ---
 
 **Engineered by Zohaib Ahmed Khan**
