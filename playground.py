@@ -1,7 +1,9 @@
 import base64
 import glob
+import json
 import os
 import re
+import ssl
 import urllib.parse
 import urllib.request
 from datetime import datetime
@@ -21,6 +23,10 @@ load_dotenv()
 DEFAULT_GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+_SSL_CTX = ssl.create_default_context()
+_SSL_CTX.check_hostname = False
+_SSL_CTX.verify_mode = ssl.CERT_NONE
 
 
 def find_brand_logo_path() -> str | None:
@@ -102,7 +108,6 @@ st.markdown(
         font-family: 'Inter', sans-serif;
     }
 
-    /* Deep Cosmic Quant Grid Background */
     .stApp {
         background-color: #030712;
         background-image:
@@ -120,7 +125,6 @@ st.markdown(
         padding-bottom: 2.4rem !important;
     }
 
-    /* Top Header Blend */
     header[data-testid="stHeader"],
     [data-testid="stHeader"],
     .stAppHeader {
@@ -140,7 +144,6 @@ st.markdown(
         height: 2px !important;
     }
 
-    /* True Cross-Browser Revolving Laser Border Shell */
     .laser-shell {
         position: relative;
         border-radius: 16px;
@@ -204,7 +207,6 @@ st.markdown(
         backdrop-filter: blur(18px);
     }
 
-    /* Brand Header */
     .brand-header-inner {
         display: flex;
         align-items: center;
@@ -271,7 +273,6 @@ st.markdown(
         box-shadow: 0 0 16px rgba(20, 184, 166, 0.22);
     }
 
-    /* Telemetry Strip */
     .telemetry-strip {
         display: flex;
         align-items: center;
@@ -312,7 +313,11 @@ st.markdown(
         font-weight: 700;
     }
 
-    /* Sidebar Glass Panel */
+    .tele-warn {
+        color: #fbbf24;
+        font-weight: 700;
+    }
+
     section[data-testid="stSidebar"] {
         background: linear-gradient(180deg, rgba(6, 16, 30, 0.96) 0%, rgba(3, 9, 18, 0.98) 100%) !important;
         border-right: 1px solid rgba(45, 212, 191, 0.28) !important;
@@ -328,7 +333,6 @@ st.markdown(
         color: #f1f5f9 !important;
     }
 
-    /* Main Inputs & Dropdowns */
     .stTextInput input,
     .stSelectbox > div > div,
     .stTextArea textarea {
@@ -375,7 +379,17 @@ st.markdown(
         margin-top: 2px;
     }
 
-    /* Segmented Pill Tabs */
+    .filter-box-label {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 10.5px;
+        font-weight: 700;
+        color: #38bdf8;
+        letter-spacing: 0.5px;
+        text-transform: uppercase;
+        margin-top: 6px;
+        margin-bottom: 4px;
+    }
+
     button[data-baseweb="tab"] {
         background: rgba(8, 20, 36, 0.78) !important;
         border: 1px solid rgba(148, 163, 184, 0.20) !important;
@@ -404,7 +418,6 @@ st.markdown(
         height: 2px !important;
     }
 
-    /* Section Header + Research Room Badge */
     .section-head-row {
         display: flex;
         align-items: center;
@@ -431,7 +444,6 @@ st.markdown(
         border-radius: 999px;
     }
 
-    /* Neon Dual Company Cards with Animated SVG Sparkline */
     .company-inner {
         display: flex;
         align-items: center;
@@ -530,6 +542,27 @@ st.markdown(
         line-height: 1.3;
     }
 
+    .company-tags-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+        margin-top: 4px;
+    }
+
+    .mini-tag {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 9.5px;
+        padding: 1.5px 6px;
+        border-radius: 5px;
+        background: rgba(15, 23, 42, 0.85);
+        border: 1px solid rgba(148, 163, 184, 0.25);
+        color: #cbd5e1;
+    }
+
+    .mini-tag-low { border-color: rgba(16, 185, 129, 0.5); color: #34d399; }
+    .mini-tag-med { border-color: rgba(245, 158, 11, 0.5); color: #fbbf24; }
+    .mini-tag-high { border-color: rgba(244, 63, 94, 0.5); color: #fb7185; }
+
     .spark-wave {
         width: 72px;
         height: 30px;
@@ -542,7 +575,6 @@ st.markdown(
         animation: drawSpark 1.6s ease-out forwards;
     }
 
-    /* Bottom 3-Specialist Architecture Cards */
     .agent-grid {
         display: grid;
         grid-template-columns: repeat(3, 1fr);
@@ -585,7 +617,6 @@ st.markdown(
         color: #34d399;
     }
 
-    /* Sidebar Footer Live Stack */
     .sidebar-stack {
         display: grid;
         grid-template-columns: repeat(3, 1fr);
@@ -613,7 +644,6 @@ st.markdown(
         margin-top: 2px;
     }
 
-    /* Metrics & Primary Action Buttons */
     div[data-testid="stMetric"] {
         background: linear-gradient(145deg, rgba(11, 26, 46, 0.88) 0%, rgba(6, 15, 28, 0.94) 100%);
         border: 1px solid rgba(45, 212, 191, 0.30);
@@ -662,68 +692,126 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+# 100-Company Structured Catalog (50 USA + 50 Pakistan PSX)
+COMPANY_CATALOG = {
+    # ==================== 50 USA EQUITIES ====================
+    "NVDA": {"name": "NVIDIA Corporation", "market": "USA", "indexes": ["S&P 500", "NASDAQ-100"], "sector": "Semiconductors", "risk": "High"},
+    "AAPL": {"name": "Apple Inc.", "market": "USA", "indexes": ["S&P 500", "NASDAQ-100", "Dow Jones"], "sector": "Consumer Tech", "risk": "Low"},
+    "MSFT": {"name": "Microsoft Corporation", "market": "USA", "indexes": ["S&P 500", "NASDAQ-100", "Dow Jones"], "sector": "Cloud & Software", "risk": "Low"},
+    "GOOGL": {"name": "Alphabet Inc.", "market": "USA", "indexes": ["S&P 500", "NASDAQ-100"], "sector": "Cloud & Software", "risk": "Medium"},
+    "AMZN": {"name": "Amazon.com Inc.", "market": "USA", "indexes": ["S&P 500", "NASDAQ-100", "Dow Jones"], "sector": "E-Commerce & Cloud", "risk": "Medium"},
+    "META": {"name": "Meta Platforms Inc.", "market": "USA", "indexes": ["S&P 500", "NASDAQ-100"], "sector": "Social & Media", "risk": "High"},
+    "TSLA": {"name": "Tesla Inc.", "market": "USA", "indexes": ["S&P 500", "NASDAQ-100"], "sector": "Automotive & EV", "risk": "High"},
+    "AMD": {"name": "Advanced Micro Devices", "market": "USA", "indexes": ["S&P 500", "NASDAQ-100"], "sector": "Semiconductors", "risk": "High"},
+    "INTC": {"name": "Intel Corporation", "market": "USA", "indexes": ["S&P 500", "NASDAQ-100"], "sector": "Semiconductors", "risk": "High"},
+    "AVGO": {"name": "Broadcom Inc.", "market": "USA", "indexes": ["S&P 500", "NASDAQ-100"], "sector": "Semiconductors", "risk": "Medium"},
+    "QCOM": {"name": "Qualcomm Incorporated", "market": "USA", "indexes": ["S&P 500", "NASDAQ-100"], "sector": "Semiconductors", "risk": "Medium"},
+    "MU": {"name": "Micron Technology Inc.", "market": "USA", "indexes": ["S&P 500", "NASDAQ-100"], "sector": "Semiconductors", "risk": "High"},
+    "ARM": {"name": "Arm Holdings plc", "market": "USA", "indexes": ["NASDAQ-100"], "sector": "Semiconductors", "risk": "High"},
+    "PLTR": {"name": "Palantir Technologies Inc.", "market": "USA", "indexes": ["S&P 500", "NASDAQ-100"], "sector": "AI & Cybersecurity", "risk": "High"},
+    "SNOW": {"name": "Snowflake Inc.", "market": "USA", "indexes": ["S&P 500"], "sector": "Cloud & Software", "risk": "High"},
+    "CRWD": {"name": "CrowdStrike Holdings Inc.", "market": "USA", "indexes": ["S&P 500", "NASDAQ-100"], "sector": "AI & Cybersecurity", "risk": "High"},
+    "PANW": {"name": "Palo Alto Networks Inc.", "market": "USA", "indexes": ["S&P 500", "NASDAQ-100"], "sector": "AI & Cybersecurity", "risk": "Medium"},
+    "NOW": {"name": "ServiceNow Inc.", "market": "USA", "indexes": ["S&P 500"], "sector": "Cloud & Software", "risk": "Medium"},
+    "ADBE": {"name": "Adobe Inc.", "market": "USA", "indexes": ["S&P 500", "NASDAQ-100"], "sector": "Cloud & Software", "risk": "Medium"},
+    "ORCL": {"name": "Oracle Corporation", "market": "USA", "indexes": ["S&P 500"], "sector": "Cloud & Software", "risk": "Medium"},
+    "CRM": {"name": "Salesforce Inc.", "market": "USA", "indexes": ["S&P 500", "Dow Jones"], "sector": "Cloud & Software", "risk": "Medium"},
+    "NFLX": {"name": "Netflix Inc.", "market": "USA", "indexes": ["S&P 500", "NASDAQ-100"], "sector": "Social & Media", "risk": "High"},
+    "DIS": {"name": "The Walt Disney Company", "market": "USA", "indexes": ["S&P 500", "Dow Jones"], "sector": "Social & Media", "risk": "Medium"},
+    "UBER": {"name": "Uber Technologies Inc.", "market": "USA", "indexes": ["S&P 500"], "sector": "E-Commerce & Cloud", "risk": "High"},
+    "JPM": {"name": "JPMorgan Chase & Co.", "market": "USA", "indexes": ["S&P 500", "Dow Jones"], "sector": "Banking", "risk": "Low"},
+    "BAC": {"name": "Bank of America Corp.", "market": "USA", "indexes": ["S&P 500"], "sector": "Banking", "risk": "Medium"},
+    "GS": {"name": "The Goldman Sachs Group", "market": "USA", "indexes": ["S&P 500", "Dow Jones"], "sector": "Banking", "risk": "Medium"},
+    "MS": {"name": "Morgan Stanley", "market": "USA", "indexes": ["S&P 500"], "sector": "Banking", "risk": "Medium"},
+    "V": {"name": "Visa Inc.", "market": "USA", "indexes": ["S&P 500", "Dow Jones"], "sector": "Payments & FinTech", "risk": "Low"},
+    "MA": {"name": "Mastercard Incorporated", "market": "USA", "indexes": ["S&P 500"], "sector": "Payments & FinTech", "risk": "Low"},
+    "PYPL": {"name": "PayPal Holdings Inc.", "market": "USA", "indexes": ["S&P 500", "NASDAQ-100"], "sector": "Payments & FinTech", "risk": "High"},
+    "COIN": {"name": "Coinbase Global Inc.", "market": "USA", "indexes": ["S&P 500"], "sector": "Payments & FinTech", "risk": "High"},
+    "XYZ": {"name": "Block Inc.", "market": "USA", "indexes": ["S&P 500"], "sector": "Payments & FinTech", "risk": "High"},
+    "WMT": {"name": "Walmart Inc.", "market": "USA", "indexes": ["S&P 500", "Dow Jones"], "sector": "Consumer & Retail", "risk": "Low"},
+    "COST": {"name": "Costco Wholesale Corp.", "market": "USA", "indexes": ["S&P 500", "NASDAQ-100"], "sector": "Consumer & Retail", "risk": "Low"},
+    "HD": {"name": "The Home Depot Inc.", "market": "USA", "indexes": ["S&P 500", "Dow Jones"], "sector": "Consumer & Retail", "risk": "Low"},
+    "MCD": {"name": "McDonald's Corporation", "market": "USA", "indexes": ["S&P 500", "Dow Jones"], "sector": "Consumer & Retail", "risk": "Low"},
+    "KO": {"name": "The Coca-Cola Company", "market": "USA", "indexes": ["S&P 500", "Dow Jones"], "sector": "Consumer & Retail", "risk": "Low"},
+    "PEP": {"name": "PepsiCo Inc.", "market": "USA", "indexes": ["S&P 500", "NASDAQ-100"], "sector": "Consumer & Retail", "risk": "Low"},
+    "JNJ": {"name": "Johnson & Johnson", "market": "USA", "indexes": ["S&P 500", "Dow Jones"], "sector": "Pharmaceuticals", "risk": "Low"},
+    "LLY": {"name": "Eli Lilly and Company", "market": "USA", "indexes": ["S&P 500"], "sector": "Pharmaceuticals", "risk": "Medium"},
+    "UNH": {"name": "UnitedHealth Group Inc.", "market": "USA", "indexes": ["S&P 500", "Dow Jones"], "sector": "Healthcare", "risk": "Low"},
+    "ABBV": {"name": "AbbVie Inc.", "market": "USA", "indexes": ["S&P 500"], "sector": "Pharmaceuticals", "risk": "Low"},
+    "MRK": {"name": "Merck & Co. Inc.", "market": "USA", "indexes": ["S&P 500", "Dow Jones"], "sector": "Pharmaceuticals", "risk": "Low"},
+    "PFE": {"name": "Pfizer Inc.", "market": "USA", "indexes": ["S&P 500"], "sector": "Pharmaceuticals", "risk": "Medium"},
+    "XOM": {"name": "Exxon Mobil Corporation", "market": "USA", "indexes": ["S&P 500"], "sector": "Energy", "risk": "Medium"},
+    "CVX": {"name": "Chevron Corporation", "market": "USA", "indexes": ["S&P 500", "Dow Jones"], "sector": "Energy", "risk": "Low"},
+    "CAT": {"name": "Caterpillar Inc.", "market": "USA", "indexes": ["S&P 500", "Dow Jones"], "sector": "Industrials & Aerospace", "risk": "Medium"},
+    "GE": {"name": "GE Aerospace", "market": "USA", "indexes": ["S&P 500"], "sector": "Industrials & Aerospace", "risk": "Medium"},
+    "BA": {"name": "The Boeing Company", "market": "USA", "indexes": ["S&P 500", "Dow Jones"], "sector": "Industrials & Aerospace", "risk": "High"},
+
+    # ==================== 50 PAKISTAN (PSX) EQUITIES ====================
+    "SYS.KA": {"name": "Systems Limited", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "IT & Software", "risk": "Medium"},
+    "TRG.KA": {"name": "TRG Pakistan Limited", "market": "PSX", "indexes": ["KSE-100"], "sector": "IT & Software", "risk": "High"},
+    "NETSOL.KA": {"name": "NetSol Technologies Ltd.", "market": "PSX", "indexes": ["KSE-100"], "sector": "IT & Software", "risk": "High"},
+    "AVN.KA": {"name": "Avanceon Limited", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "IT & Software", "risk": "High"},
+    "LUCK.KA": {"name": "Lucky Cement Limited", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "Cement", "risk": "Medium"},
+    "DGKC.KA": {"name": "D.G. Khan Cement Co.", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "Cement", "risk": "High"},
+    "MLCF.KA": {"name": "Maple Leaf Cement Factory", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "Cement", "risk": "High"},
+    "FCCL.KA": {"name": "Fauji Cement Company Ltd.", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "Cement", "risk": "Medium"},
+    "PIOC.KA": {"name": "Pioneer Cement Limited", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "Cement", "risk": "High"},
+    "CHCC.KA": {"name": "Cherat Cement Company Ltd.", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "Cement", "risk": "Medium"},
+    "KOHC.KA": {"name": "Kohat Cement Company Ltd.", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "Cement", "risk": "Medium"},
+    "MEBL.KA": {"name": "Meezan Bank Limited", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "Banking", "risk": "Low"},
+    "HBL.KA": {"name": "Habib Bank Limited", "market": "PSX", "indexes": ["KSE-100"], "sector": "Banking", "risk": "Medium"},
+    "UBL.KA": {"name": "United Bank Limited", "market": "PSX", "indexes": ["KSE-100"], "sector": "Banking", "risk": "Low"},
+    "MCB.KA": {"name": "MCB Bank Limited", "market": "PSX", "indexes": ["KSE-100"], "sector": "Banking", "risk": "Low"},
+    "BAFL.KA": {"name": "Bank Alfalah Limited", "market": "PSX", "indexes": ["KSE-100"], "sector": "Banking", "risk": "Medium"},
+    "NBP.KA": {"name": "National Bank of Pakistan", "market": "PSX", "indexes": ["KSE-100"], "sector": "Banking", "risk": "Medium"},
+    "ABL.KA": {"name": "Allied Bank Limited", "market": "PSX", "indexes": ["KSE-100"], "sector": "Banking", "risk": "Low"},
+    "FABL.KA": {"name": "Faysal Bank Limited", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "Banking", "risk": "Medium"},
+    "AKBL.KA": {"name": "Askari Bank Limited", "market": "PSX", "indexes": ["KSE-100"], "sector": "Banking", "risk": "Medium"},
+    "OGDC.KA": {"name": "Oil & Gas Development Co.", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "Energy", "risk": "Medium"},
+    "PPL.KA": {"name": "Pakistan Petroleum Limited", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "Energy", "risk": "Medium"},
+    "POL.KA": {"name": "Pakistan Oilfields Limited", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "Energy", "risk": "Low"},
+    "MARI.KA": {"name": "Mari Energies Limited", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "Energy", "risk": "Low"},
+    "PSO.KA": {"name": "Pakistan State Oil", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "Energy", "risk": "High"},
+    "HUBC.KA": {"name": "The Hub Power Company", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "Power", "risk": "Medium"},
+    "KAPCO.KA": {"name": "Kot Addu Power Company", "market": "PSX", "indexes": ["KSE-100"], "sector": "Power", "risk": "Medium"},
+    "FFC.KA": {"name": "Fauji Fertilizer Company", "market": "PSX", "indexes": ["KSE-100"], "sector": "Fertilizer", "risk": "Low"},
+    "EFERT.KA": {"name": "Engro Fertilizers Limited", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "Fertilizer", "risk": "Low"},
+    "ENGRO.KA": {"name": "Engro Corporation Limited", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "Conglomerate", "risk": "Low"},
+    "EPCL.KA": {"name": "Engro Polymer & Chemicals", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "Chemicals", "risk": "High"},
+    "LOTCHEM.KA": {"name": "Lotte Chemical Pakistan", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "Chemicals", "risk": "Medium"},
+    "LCI.KA": {"name": "Lucky Core Industries Ltd.", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "Chemicals", "risk": "Low"},
+    "ILP.KA": {"name": "Interloop Limited", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "Textiles", "risk": "Medium"},
+    "NML.KA": {"name": "Nishat Mills Limited", "market": "PSX", "indexes": ["KSE-100"], "sector": "Textiles", "risk": "Medium"},
+    "GATM.KA": {"name": "Gul Ahmed Textile Mills", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "Textiles", "risk": "High"},
+    "MUGHAL.KA": {"name": "Mughal Iron & Steel Ind.", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "Steel & Engineering", "risk": "High"},
+    "ISL.KA": {"name": "International Steels Ltd.", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "Steel & Engineering", "risk": "High"},
+    "PAEL.KA": {"name": "Pak Elektron Limited", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "Steel & Engineering", "risk": "High"},
+    "SEARL.KA": {"name": "The Searle Company Ltd.", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "Pharmaceuticals", "risk": "High"},
+    "GLAXO.KA": {"name": "GlaxoSmithKline Pakistan", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "Pharmaceuticals", "risk": "Medium"},
+    "HINOON.KA": {"name": "Highnoon Laboratories Ltd.", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "Pharmaceuticals", "risk": "Low"},
+    "INDU.KA": {"name": "Indus Motor Company", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "Automotive & EV", "risk": "Medium"},
+    "HCAR.KA": {"name": "Honda Atlas Cars Pakistan", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "Automotive & EV", "risk": "High"},
+    "MTL.KA": {"name": "Millat Tractors Limited", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "Automotive & EV", "risk": "Low"},
+    "PTC.KA": {"name": "Pakistan Telecommunication Co.", "market": "PSX", "indexes": ["KSE-100"], "sector": "Telecom", "risk": "High"},
+    "NESTLE.KA": {"name": "Nestle Pakistan Limited", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "Consumer & Retail", "risk": "Low"},
+    "COLG.KA": {"name": "Colgate-Palmolive Pakistan", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "Consumer & Retail", "risk": "Low"},
+    "NATF.KA": {"name": "National Foods Limited", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "Consumer & Retail", "risk": "Medium"},
+    "UNITY.KA": {"name": "Unity Foods Limited", "market": "PSX", "indexes": ["KSE-100", "KMI-30 (Shariah)"], "sector": "Consumer & Retail", "risk": "High"},
+}
+
+ALL_COMPANIES = {
+    t: f"{meta['name']} ({meta['sector']})" for t, meta in COMPANY_CATALOG.items()
+}
 USA_COMPANIES = {
-    "NVDA": "NVIDIA Corporation (Semiconductors)",
-    "AAPL": "Apple Inc. (Consumer Tech)",
-    "MSFT": "Microsoft Corporation (Cloud & Software)",
-    "GOOGL": "Alphabet Inc. (Search & Cloud)",
-    "AMZN": "Amazon.com Inc. (E-Commerce & Cloud)",
-    "META": "Meta Platforms Inc. (Social & Media)",
-    "TSLA": "Tesla Inc. (EV & Energy)",
-    "AMD": "Advanced Micro Devices (Semiconductors)",
-    "INTC": "Intel Corporation (Semiconductors)",
-    "ORCL": "Oracle Corporation (Enterprise Cloud)",
-    "CRM": "Salesforce Inc. (Enterprise Software)",
-    "NFLX": "Netflix Inc. (Streaming)",
-    "JPM": "JPMorgan Chase & Co. (Banking)",
-    "BAC": "Bank of America Corp. (Banking)",
-    "V": "Visa Inc. (Payments)",
-    "MA": "Mastercard Inc. (Payments)",
-    "WMT": "Walmart Inc. (Retail)",
-    "KO": "The Coca-Cola Company (Beverages)",
-    "PEP": "PepsiCo Inc. (Consumer Goods)",
-    "JNJ": "Johnson & Johnson (Healthcare)",
-    "PFE": "Pfizer Inc. (Pharmaceuticals)",
-    "XOM": "Exxon Mobil Corp. (Energy)",
-    "BA": "The Boeing Company (Aerospace)",
+    t: ALL_COMPANIES[t] for t, meta in COMPANY_CATALOG.items() if meta["market"] == "USA"
 }
-
 PSX_COMPANIES = {
-    "SYS.KA": "Systems Limited (IT & Software)",
-    "TRG.KA": "TRG Pakistan Limited (Technology)",
-    "NETSOL.KA": "NetSol Technologies Ltd. (IT)",
-    "LUCK.KA": "Lucky Cement Limited (Cement)",
-    "DGKC.KA": "D.G. Khan Cement Co. (Cement)",
-    "MLCF.KA": "Maple Leaf Cement Factory (Cement)",
-    "FCCL.KA": "Fauji Cement Company Ltd. (Cement)",
-    "MEBL.KA": "Meezan Bank Limited (Banking)",
-    "HBL.KA": "Habib Bank Limited (Banking)",
-    "UBL.KA": "United Bank Limited (Banking)",
-    "MCB.KA": "MCB Bank Limited (Banking)",
-    "BAFL.KA": "Bank Alfalah Limited (Banking)",
-    "OGDC.KA": "Oil & Gas Development Co. (Energy)",
-    "PPL.KA": "Pakistan Petroleum Limited (Energy)",
-    "POL.KA": "Pakistan Oilfields Limited (Energy)",
-    "MARI.KA": "Mari Energies Limited (Energy)",
-    "PSO.KA": "Pakistan State Oil (Oil Marketing)",
-    "HUBC.KA": "The Hub Power Company (Power)",
-    "KAPCO.KA": "Kot Addu Power Company (Power)",
-    "FFC.KA": "Fauji Fertilizer Company (Fertilizer)",
-    "EFERT.KA": "Engro Fertilizers Limited (Fertilizer)",
-    "ENGRO.KA": "Engro Corporation Limited (Conglomerate)",
-    "SEARL.KA": "The Searle Company Ltd. (Pharmaceuticals)",
-    "GLAXO.KA": "GlaxoSmithKline Pakistan (Pharmaceuticals)",
-    "INDU.KA": "Indus Motor Company (Automotive)",
-    "HCAR.KA": "Honda Atlas Cars Pakistan (Automotive)",
-    "MTL.KA": "Millat Tractors Limited (Engineering)",
-    "PTC.KA": "Pakistan Telecommunication Co. (Telecom)",
-    "NESTLE.KA": "Nestle Pakistan Limited (Consumer)",
-    "COLG.KA": "Colgate-Palmolive Pakistan (Consumer)",
+    t: ALL_COMPANIES[t] for t, meta in COMPANY_CATALOG.items() if meta["market"] == "PSX"
 }
 
-ALL_COMPANIES = {**USA_COMPANIES, **PSX_COMPANIES}
-
+# Verified Official Domains for all 100 Companies (HD Logo / Favicon Resolution)
 COMPANY_DOMAINS = {
+    # 50 USA Official Domains
     "NVDA": "nvidia.com",
     "AAPL": "apple.com",
     "MSFT": "microsoft.com",
@@ -733,32 +821,69 @@ COMPANY_DOMAINS = {
     "TSLA": "tesla.com",
     "AMD": "amd.com",
     "INTC": "intel.com",
+    "AVGO": "broadcom.com",
+    "QCOM": "qualcomm.com",
+    "MU": "micron.com",
+    "ARM": "arm.com",
+    "PLTR": "palantir.com",
+    "SNOW": "snowflake.com",
+    "CRWD": "crowdstrike.com",
+    "PANW": "paloaltonetworks.com",
+    "NOW": "servicenow.com",
+    "ADBE": "adobe.com",
     "ORCL": "oracle.com",
     "CRM": "salesforce.com",
     "NFLX": "netflix.com",
+    "DIS": "thewaltdisneycompany.com",
+    "UBER": "uber.com",
     "JPM": "jpmorganchase.com",
     "BAC": "bankofamerica.com",
+    "GS": "goldmansachs.com",
+    "MS": "morganstanley.com",
     "V": "visa.com",
     "MA": "mastercard.com",
+    "PYPL": "paypal.com",
+    "COIN": "coinbase.com",
+    "XYZ": "block.xyz",
     "WMT": "walmart.com",
+    "COST": "costco.com",
+    "HD": "homedepot.com",
+    "MCD": "mcdonalds.com",
     "KO": "coca-colacompany.com",
     "PEP": "pepsico.com",
     "JNJ": "jnj.com",
+    "LLY": "lilly.com",
+    "UNH": "unitedhealthgroup.com",
+    "ABBV": "abbvie.com",
+    "MRK": "merck.com",
     "PFE": "pfizer.com",
     "XOM": "exxonmobil.com",
+    "CVX": "chevron.com",
+    "CAT": "caterpillar.com",
+    "GE": "geaerospace.com",
     "BA": "boeing.com",
+
+    # 50 PSX Official Domains
     "SYS.KA": "systemsltd.com",
     "TRG.KA": "trgworld.com",
     "NETSOL.KA": "netsoltech.com",
+    "AVN.KA": "avanceon.ae",
     "LUCK.KA": "lucky-cement.com",
     "DGKC.KA": "dgcement.com",
     "MLCF.KA": "kmlg.com",
     "FCCL.KA": "fccl.com.pk",
+    "PIOC.KA": "pioneercement.com",
+    "CHCC.KA": "cheratcement.com",
+    "KOHC.KA": "kohatcement.com",
     "MEBL.KA": "meezanbank.com",
     "HBL.KA": "hbl.com",
     "UBL.KA": "ubldigital.com",
     "MCB.KA": "mcb.com.pk",
     "BAFL.KA": "bankalfalah.com",
+    "NBP.KA": "nbp.com.pk",
+    "ABL.KA": "abl.com",
+    "FABL.KA": "faysalbank.com",
+    "AKBL.KA": "askaribank.com",
     "OGDC.KA": "ogdcl.com",
     "PPL.KA": "ppl.com.pk",
     "POL.KA": "pakoilfields.com",
@@ -769,43 +894,77 @@ COMPANY_DOMAINS = {
     "FFC.KA": "ffc.com.pk",
     "EFERT.KA": "engrofertilizers.com",
     "ENGRO.KA": "engro.com",
+    "EPCL.KA": "engropolymer.com",
+    "LOTCHEM.KA": "lottechem.pk",
+    "LCI.KA": "luckycore.com",
+    "ILP.KA": "interloop-pk.com",
+    "NML.KA": "nishatmillsltd.com",
+    "GATM.KA": "gulahmed.com",
+    "MUGHAL.KA": "mughalsteel.com",
+    "ISL.KA": "isl.com.pk",
+    "PAEL.KA": "pakelektron.com",
     "SEARL.KA": "searlecompany.com",
     "GLAXO.KA": "pk.gsk.com",
+    "HINOON.KA": "highnoon-labs.com",
     "INDU.KA": "toyota-indus.com",
     "HCAR.KA": "honda.com.pk",
     "MTL.KA": "millat.com.pk",
     "PTC.KA": "ptcl.com.pk",
     "NESTLE.KA": "nestle.pk",
     "COLG.KA": "colgatepalmolive.com.pk",
+    "NATF.KA": "nfoods.com",
+    "UNITY.KA": "unityfoods.pk",
 }
 
 
-def get_market_catalog(market_filter):
-    if market_filter == "USA (US Stocks)":
-        return USA_COMPANIES
-    if market_filter == "Pakistan (PSX)":
-        return PSX_COMPANIES
-    return ALL_COMPANIES
+def filter_companies(
+    market_filter: str,
+    index_filter: str = "All Indexes",
+    sector_filter: str = "All Sectors",
+    risk_filter: str = "All Risk Levels",
+    keyword: str = "",
+) -> dict:
+    """Filter 100-company catalog dynamically by Market, Index, Sector, Risk level, and Keyword."""
+    clean_risk = risk_filter.split(" ")[0] if risk_filter != "All Risk Levels" else "All"
+    q = (keyword or "").strip().lower()
+    matched = {}
+
+    for ticker, meta in COMPANY_CATALOG.items():
+        if market_filter == "USA (US Stocks)" and meta["market"] != "USA":
+            continue
+        if market_filter == "Pakistan (PSX)" and meta["market"] != "PSX":
+            continue
+        if index_filter != "All Indexes" and index_filter not in meta["indexes"]:
+            continue
+        if sector_filter != "All Sectors" and meta["sector"] != sector_filter:
+            continue
+        if clean_risk != "All" and meta["risk"] != clean_risk:
+            continue
+        if q:
+            haystack = f"{ticker} {meta['name']} {meta['sector']} {' '.join(meta['indexes'])}".lower()
+            if q not in haystack:
+                continue
+        matched[ticker] = f"{meta['name']} ({meta['sector']} • {meta['risk']} Risk)"
+
+    return matched
 
 
 def is_psx_ticker(ticker: str) -> bool:
     clean = (ticker or "").strip().upper()
-    return clean.endswith(".KA") or clean in PSX_COMPANIES
-
-
-def get_same_market_catalog(primary_ticker: str) -> dict:
-    if is_psx_ticker(primary_ticker):
-        return PSX_COMPANIES
-    return USA_COMPANIES
+    if clean in COMPANY_CATALOG:
+        return COMPANY_CATALOG[clean]["market"] == "PSX"
+    return clean.endswith(".KA")
 
 
 def format_company_label(ticker):
     if ticker == "Custom...":
-        return "Custom... (Enter ticker in same market)"
+        return "Custom... (Enter custom ticker)"
     if ticker == "None":
         return "None"
-    desc = ALL_COMPANIES.get(ticker, "")
-    return f"{ticker} — {desc}" if desc else ticker
+    meta = COMPANY_CATALOG.get(ticker)
+    if meta:
+        return f"{ticker} — {meta['name']} [{meta['sector']} | {meta['risk']} Risk]"
+    return ticker
 
 
 def _resolve_domain(ticker: str) -> str:
@@ -826,7 +985,7 @@ def get_company_logo_data_uri(ticker: str) -> str | None:
     for url in candidate_urls:
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-            with urllib.request.urlopen(req, timeout=5) as resp:
+            with urllib.request.urlopen(req, timeout=5, context=_SSL_CTX) as resp:
                 raw = resp.read()
                 content_type = (resp.headers.get("Content-Type") or "").lower()
             if not raw or len(raw) < 120:
@@ -862,9 +1021,24 @@ def _sparkline_svg(variant: str = "emerald") -> str:
 
 def render_company_badge(ticker: str, label: str = "Company", compact: bool = False, variant: str = "emerald"):
     clean = (ticker or "").strip().upper()
-    full_name = ALL_COMPANIES.get(clean, clean)
+    meta = COMPANY_CATALOG.get(clean)
+    full_name = meta["name"] if meta else clean
     data_uri = get_company_logo_data_uri(clean)
     spark = _sparkline_svg(variant)
+
+    if meta:
+        risk_val = meta["risk"]
+        risk_cls = "mini-tag-low" if risk_val == "Low" else ("mini-tag-med" if risk_val == "Medium" else "mini-tag-high")
+        idx_str = " / ".join(meta["indexes"])
+        tags_html = (
+            f'<div class="company-tags-row">'
+            f'<span class="mini-tag">{idx_str}</span>'
+            f'<span class="mini-tag">{meta["sector"]}</span>'
+            f'<span class="mini-tag {risk_cls}">{risk_val} Risk</span>'
+            f'</div>'
+        )
+    else:
+        tags_html = ""
 
     if data_uri:
         icon_html = (
@@ -888,6 +1062,7 @@ def render_company_badge(ticker: str, label: str = "Company", compact: bool = Fa
                     <div>
                         <div class="{sub_cls}">{label}</div>
                         <div class="company-meta-title">{clean} — {full_name}</div>
+                        {tags_html}
                     </div>
                 </div>
                 {spark}
@@ -907,6 +1082,7 @@ def render_company_badge(ticker: str, label: str = "Company", compact: bool = Fa
                         <div>
                             <div class="{sub_cls}">{label}</div>
                             <div class="company-meta-title">{clean} — {full_name}</div>
+                            {tags_html}
                         </div>
                     </div>
                     {spark}
@@ -1054,7 +1230,7 @@ def generate_pdf_bytes(result: dict) -> bytes:
         usable_w,
         4.5,
         clean_pdf_text(
-            "Generated by FinSight Pro (Engineered by Zohaib Ahmed Khan | Agno + Groq + Yahoo Finance) for educational research only. "
+            "Generated by FinSight Pro (Engineered by Zohaib Ahmed Khan | Agno + Groq + Yahoo Finance + Sarmaaya.pk) for educational research only. "
             "Not personalized investment advice. Verify all market figures and sources independently."
         ),
     )
@@ -1065,7 +1241,11 @@ def generate_pdf_bytes(result: dict) -> bytes:
 
 @st.cache_data(ttl=900, show_spinner=False)
 def load_prices(ticker, period):
-    prices = yf.Ticker(ticker).history(period=period, interval="1d", auto_adjust=False)
+    clean = (ticker or "").strip().upper()
+    if is_psx_ticker(clean):
+        return pd.DataFrame()
+
+    prices = yf.Ticker(clean).history(period=period, interval="1d", auto_adjust=False)
     if prices.empty:
         return pd.DataFrame()
     df = prices[["Close", "Volume"]].dropna(subset=["Close"]).copy()
@@ -1095,7 +1275,7 @@ with st.sidebar:
                 <img src="{brand_data_uri}" alt="FinSight Pro" />
                 <div>
                     <div style="font-weight:800;font-size:15px;color:#f8fafc;line-height:1.1;letter-spacing:0.3px;">MISSION CONTROL</div>
-                    <div class="sidebar-engine-pill">FinSight Engine • Active</div>
+                    <div class="sidebar-engine-pill">FinSight Engine • 100 Equities</div>
                 </div>
             </div>
             """,
@@ -1114,9 +1294,48 @@ with st.sidebar:
 
     model_id = st.selectbox("Model", ["openai/gpt-oss-20b", "openai/gpt-oss-120b"], index=0)
 
-    market_filter = st.selectbox("Market filter", ["All Markets (USA + PSX)", "USA (US Stocks)", "Pakistan (PSX)"], index=0)
-    catalog = get_market_catalog(market_filter)
-    primary_options = list(catalog.keys()) + ["Custom..."]
+    st.markdown('<div class="filter-box-label">🎯 Equity Screener (100 Stocks)</div>', unsafe_allow_html=True)
+
+    market_filter = st.selectbox("1. Market", ["All Markets (USA + PSX)", "USA (US Stocks)", "Pakistan (PSX)"], index=0)
+
+    if market_filter == "USA (US Stocks)":
+        index_options = ["All Indexes", "S&P 500", "NASDAQ-100", "Dow Jones"]
+    elif market_filter == "Pakistan (PSX)":
+        index_options = ["All Indexes", "KSE-100", "KMI-30 (Shariah)"]
+    else:
+        index_options = ["All Indexes", "S&P 500", "NASDAQ-100", "Dow Jones", "KSE-100", "KMI-30 (Shariah)"]
+
+    index_filter = st.selectbox("2. Index", index_options, index=0)
+
+    pre_sector_pool = filter_companies(market_filter, index_filter, "All Sectors", "All Risk Levels")
+    available_sectors = sorted({COMPANY_CATALOG[t]["sector"] for t in pre_sector_pool})
+    sector_filter = st.selectbox("3. Sector", ["All Sectors"] + available_sectors, index=0)
+
+    risk_filter = st.selectbox(
+        "4. Risk Profile",
+        [
+            "All Risk Levels",
+            "Low (Defensive / Blue-Chip)",
+            "Medium (Balanced Growth)",
+            "High (High Volatility / Cyclical)",
+        ],
+        index=0,
+    )
+
+    quick_search = st.text_input(
+        "5. Quick search (ticker or name)",
+        value="",
+        placeholder="e.g. NVDA, Bank, Cement, Interloop...",
+    )
+
+    filtered_catalog = filter_companies(market_filter, index_filter, sector_filter, risk_filter, quick_search)
+    st.caption(f"Showing **{len(filtered_catalog)}** of **100** companies")
+
+    if not filtered_catalog:
+        st.warning("No exact match for these filters. Showing all companies in selected market.")
+        filtered_catalog = filter_companies(market_filter)
+
+    primary_options = list(filtered_catalog.keys()) + ["Custom..."]
 
     primary_choice = st.selectbox(
         "Primary company",
@@ -1124,24 +1343,31 @@ with st.sidebar:
         index=0,
         format_func=format_company_label,
     )
-    default_primary = "SYS.KA" if market_filter == "Pakistan (PSX)" else "NVDA"
+    default_primary = "SYS.KA" if (market_filter == "Pakistan (PSX)" or index_filter in {"KSE-100", "KMI-30 (Shariah)"}) else "NVDA"
     primary_custom = ""
     if primary_choice == "Custom...":
         primary_custom = st.text_input("Enter primary ticker", value=default_primary)
     ticker = resolve_ticker(primary_choice, primary_custom, default_ticker=default_primary)
     render_company_badge(ticker, "Primary Company", compact=True, variant="emerald")
 
-    same_market_catalog = get_same_market_catalog(ticker)
     market_label = "PSX" if is_psx_ticker(ticker) else "USA"
+    same_market_pool = {
+        k: v for k, v in filtered_catalog.items()
+        if k != ticker and is_psx_ticker(k) == is_psx_ticker(ticker)
+    }
+    if not same_market_pool:
+        same_market_pool = {
+            k: v for k, v in ALL_COMPANIES.items()
+            if k != ticker and is_psx_ticker(k) == is_psx_ticker(ticker)
+        }
+
     compare_enabled = st.checkbox(f"Compare with another {market_label} company", value=False)
     compare_ticker = None
     if compare_enabled:
-        peer_options = [k for k in same_market_catalog.keys() if k != ticker]
+        peer_options = list(same_market_pool.keys())
         compare_options = ["None"] + peer_options + ["Custom..."]
-        default_peer = "AMD" if not is_psx_ticker(ticker) and "AMD" in peer_options else (
-            "TRG.KA" if is_psx_ticker(ticker) and "TRG.KA" in peer_options else (peer_options[0] if peer_options else "None")
-        )
-        default_compare_idx = compare_options.index(default_peer) if default_peer in compare_options else 0
+        default_peer = peer_options[0] if peer_options else "None"
+        default_compare_idx = 1 if peer_options else 0
         compare_choice = st.selectbox(
             f"Second {market_label} company",
             compare_options,
@@ -1151,7 +1377,10 @@ with st.sidebar:
         compare_custom = ""
         if compare_choice == "Custom...":
             custom_hint = "e.g. TRG.KA" if is_psx_ticker(ticker) else "e.g. AMD"
-            compare_custom = st.text_input(f"Enter second {market_label} ticker ({custom_hint})", value=default_peer if default_peer != "None" else "")
+            compare_custom = st.text_input(
+                f"Enter second {market_label} ticker ({custom_hint})",
+                value=default_peer if default_peer != "None" else "",
+            )
         if compare_choice != "None":
             resolved_peer = resolve_ticker(compare_choice, compare_custom, default_ticker=default_peer)
             if is_psx_ticker(ticker) and not resolved_peer.endswith(".KA"):
@@ -1167,7 +1396,7 @@ with st.sidebar:
         ["Team: News + Finance + Risk", "Stock specialist", "News specialist", "Risk & Sentiment specialist"],
         index=0,
     )
-    period = st.selectbox("Chart history", ["1mo", "3mo", "6mo", "1y"], index=1)
+    period = st.selectbox("Chart history (USA)", ["1mo", "3mo", "6mo", "1y"], index=1)
     if st.button("Clear AI result", use_container_width=True):
         st.session_state.pop("agent_result", None)
         st.rerun()
@@ -1175,7 +1404,7 @@ with st.sidebar:
     st.markdown(
         """
         <div class="sidebar-stack">
-            <div class="stack-chip">Yahoo Fin<span>● Live</span></div>
+            <div class="stack-chip">50 USA + 50 PSX<span>● Live</span></div>
             <div class="stack-chip">Groq LLM<span>● Live</span></div>
             <div class="stack-chip">Agno Team<span>● Live</span></div>
         </div>
@@ -1184,6 +1413,7 @@ with st.sidebar:
     )
 
 active_subject_badge = f"{ticker} vs {compare_ticker}" if (compare_ticker and compare_ticker != ticker) else ticker
+short_risk_label = risk_filter.split(" ")[0] if risk_filter != "All Risk Levels" else "All Risks"
 
 st.markdown(
     f"""
@@ -1194,7 +1424,7 @@ st.markdown(
                 <div>
                     <div class="brand-header-title">FinSight Pro</div>
                     <div class="brand-header-sub">
-                        Multi-Agent Financial Research Desk (USA + Pakistan PSX) &nbsp;|&nbsp; Engineered by Zohaib Ahmed Khan
+                        Multi-Agent Financial Research Desk (50 USA + 50 Pakistan PSX) &nbsp;|&nbsp; Engineered by Zohaib Ahmed Khan
                     </div>
                 </div>
             </div>
@@ -1203,9 +1433,10 @@ st.markdown(
     </div>
     <div class="telemetry-strip">
         <span class="tele-pill"><span class="tele-dot"></span> DESK: <span class="tele-accent">ONLINE</span></span>
-        <span class="tele-pill">MARKET: <span class="tele-accent">{market_label}</span></span>
+        <span class="tele-pill">INDEX: <span class="tele-accent">{index_filter}</span></span>
+        <span class="tele-pill">SECTOR: <span class="tele-accent">{sector_filter}</span></span>
+        <span class="tele-pill">RISK: <span class="tele-warn">{short_risk_label}</span></span>
         <span class="tele-pill">SUBJECT: <span class="tele-accent">{active_subject_badge}</span></span>
-        <span class="tele-pill">PIPELINE: <span class="tele-accent">3 SPECIALISTS + COORDINATOR</span></span>
     </div>
     """,
     unsafe_allow_html=True,
@@ -1214,12 +1445,12 @@ st.markdown(
 quick_prompts = {
     "Company overview": "Explain the company's business, latest available stock metrics, and risk context in simple words.",
     "Head-to-head comparison": "Compare the selected companies across price/fundamentals, recent news, and key risks in a clear table.",
-    "Price, MA trend & risks": "Explain recent price action, valuation metrics, news sentiment, and two key financial risks.",
+    "Sector & risk evaluation": "Evaluate how this company stacks up in its sector and whether its fundamentals fit the selected risk profile.",
     "News & sentiment": "Find recent relevant news, sentiment tone, and implications with dates and sources.",
 }
 
 report_tab, chart_tab, evidence_tab, learn_tab = st.tabs([
-    "🧠 Ask the Agents", "📊 Market Chart", "🔍 Actual Agent Activity", "🎓 How the System Works"
+    "🧠 Ask the Agents", "📊 Market Chart (USA)", "🔍 Actual Agent Activity", "🎓 How the System Works"
 ])
 
 with report_tab:
@@ -1242,19 +1473,29 @@ with report_tab:
         render_company_badge(ticker, "Selected Company", variant="emerald")
 
     mission = st.selectbox("Quick question", list(quick_prompts), index=0)
-    custom = st.text_area("Or write your own question", placeholder="Compare SYS.KA vs TRG.KA or NVDA vs AMD...", height=95)
+    custom = st.text_area("Or write your own question", placeholder="Compare SYS.KA vs ILP.KA or NVDA vs AVGO...", height=95)
     query = custom.strip() or quick_prompts[mission]
 
-    primary_name = ALL_COMPANIES.get(ticker, ticker)
+    primary_meta = COMPANY_CATALOG.get(ticker, {})
+    primary_name = primary_meta.get("name", ticker)
     if compare_ticker:
-        compare_name = ALL_COMPANIES.get(compare_ticker, compare_ticker)
+        compare_meta = COMPANY_CATALOG.get(compare_ticker, {})
+        compare_name = compare_meta.get("name", compare_ticker)
         target_label = f"{ticker} vs {compare_ticker}"
-        subject_text = f"Primary company: {ticker} ({primary_name}) | Comparison company: {compare_ticker} ({compare_name})"
+        subject_text = (
+            f"Primary company: {ticker} ({primary_name}) | Comparison company: {compare_ticker} ({compare_name}) | "
+            f"Active Filters -> Index: {index_filter}, Sector: {sector_filter}, Risk Profile: {risk_filter}"
+        )
     else:
         target_label = ticker
-        subject_text = f"Company: {ticker} ({primary_name})"
+        subject_text = (
+            f"Company: {ticker} ({primary_name}) | "
+            f"Active Filters -> Index: {index_filter}, Sector: {sector_filter}, Risk Profile: {risk_filter}"
+        )
 
-    st.caption(f"Research subject: {target_label} | Mode: {mode}. Responses may be delayed, missing, or inaccurate.")
+    st.caption(
+        f"Subject: {target_label} | Index: {index_filter} | Sector: {sector_filter} | Risk: {short_risk_label} | Mode: {mode}"
+    )
 
     if st.button("🚀 Run Financial Research", type="primary", use_container_width=True):
         if not effective_api_key:
@@ -1329,7 +1570,7 @@ with report_tab:
                     <span>🛡️ Risk & Sentiment Agent</span>
                     <span class="agent-status">● Ready</span>
                 </div>
-                <div class="agent-node-sub">Evaluates volatility exposure, downside risks, and cross-agent synthesis.</div>
+                <div class="agent-node-sub">Evaluates volatility exposure, {short_risk_label} alignment, and downside risks.</div>
             </div>
         </div>
         """,
@@ -1376,97 +1617,98 @@ with chart_tab:
     primary_title = ALL_COMPANIES.get(ticker, ticker)
     is_compare_mode = bool(compare_ticker and compare_ticker != ticker)
 
-    if is_compare_mode:
-        b_col1, b_col2 = st.columns(2)
-        with b_col1:
-            render_company_badge(ticker, "Primary Company", variant="emerald")
-        with b_col2:
-            render_company_badge(compare_ticker, "Comparison Company", variant="amber")
-        compare_title = ALL_COMPANIES.get(compare_ticker, compare_ticker)
-        st.subheader(f"Comparison Chart: {ticker} ({primary_title}) vs {compare_ticker} ({compare_title}) — {period}")
-        st.caption("Normalized % performance chart from Yahoo Finance (starts at 0% on Day 1 so different price levels compare fairly).")
+    if is_psx_ticker(ticker):
+        render_company_badge(ticker, "Selected PSX Company", variant="emerald")
+        st.info("Historical charts are currently enabled for USA equities (Yahoo Finance). For Pakistan PSX stocks, use the **Ask the Agents** tab for live Sarmaaya.pk & SCS Trade market metrics, ratios, and news.")
     else:
-        render_company_badge(ticker, "Selected Company", variant="emerald")
-        st.subheader(f"{ticker} — {primary_title} ({period})")
-        st.caption("This chart calls Yahoo Finance directly via Python. It is not generated by the LLM.")
-        col_ma1, col_ma2 = st.columns(2)
-        show_ma20 = col_ma1.checkbox("Show MA20", value=True)
-        show_ma50 = col_ma2.checkbox("Show MA50", value=True)
+        if is_compare_mode:
+            b_col1, b_col2 = st.columns(2)
+            with b_col1:
+                render_company_badge(ticker, "Primary Company", variant="emerald")
+            with b_col2:
+                render_company_badge(compare_ticker, "Comparison Company", variant="amber")
+            compare_title = ALL_COMPANIES.get(compare_ticker, compare_ticker)
+            st.subheader(f"Comparison Chart: {ticker} ({primary_title}) vs {compare_ticker} ({compare_title}) — {period}")
+            st.caption("Normalized % performance chart (Yahoo Finance US Market Data).")
+        else:
+            render_company_badge(ticker, "Selected Company", variant="emerald")
+            st.subheader(f"{ticker} — {primary_title} ({period})")
+            st.caption("This chart pulls historical prices directly from Yahoo Finance via Python. It is not generated by the LLM.")
+            col_ma1, col_ma2 = st.columns(2)
+            show_ma20 = col_ma1.checkbox("Show MA20", value=True)
+            show_ma50 = col_ma2.checkbox("Show MA50", value=True)
 
-    chart_key = (ticker, compare_ticker if is_compare_mode else None, period)
-    if st.button("Load / Refresh Price History", use_container_width=True):
-        load_prices.clear()
-        st.session_state.chart_selection = chart_key
+        chart_key = (ticker, compare_ticker if is_compare_mode else None, period)
+        if st.button("Load / Refresh Price History", use_container_width=True):
+            load_prices.clear()
+            st.session_state.chart_selection = chart_key
 
-    if st.session_state.get("chart_selection") != chart_key:
-        st.info("Click Load / Refresh Price History to request actual market data.")
-    else:
-        try:
-            with st.spinner("Reading available historical prices..."):
-                prices_a = load_prices(ticker, period)
-                prices_b = load_prices(compare_ticker, period) if is_compare_mode else pd.DataFrame()
+        if st.session_state.get("chart_selection") != chart_key:
+            st.info("Click Load / Refresh Price History to request actual market data.")
+        else:
+            try:
+                with st.spinner("Reading available historical prices..."):
+                    prices_a = load_prices(ticker, period)
+                    prices_b = load_prices(compare_ticker, period) if is_compare_mode else pd.DataFrame()
 
-            if prices_a.empty:
-                st.warning(f"No historical prices were returned for {ticker} ({primary_title}) in period {period}.")
-            elif is_compare_mode and prices_b.empty:
-                st.warning(f"No historical prices were returned for {compare_ticker} ({ALL_COMPANIES.get(compare_ticker, compare_ticker)}) in period {period}.")
-            elif not is_compare_mode:
-                first = float(prices_a["Close"].iloc[0])
-                last = float(prices_a["Close"].iloc[-1])
-                period_change = (last / first - 1) * 100 if first else 0.0
-                currency = "PKR (PSX)" if ticker.endswith(".KA") else "USD"
+                if prices_a.empty:
+                    st.warning(f"No historical prices were returned for {ticker} ({primary_title}) in period {period}.")
+                elif is_compare_mode and prices_b.empty:
+                    st.warning(f"No historical prices were returned for {compare_ticker} ({ALL_COMPANIES.get(compare_ticker, compare_ticker)}) in period {period}.")
+                elif not is_compare_mode:
+                    first = float(prices_a["Close"].iloc[0])
+                    last = float(prices_a["Close"].iloc[-1])
+                    period_change = (last / first - 1) * 100 if first else 0.0
 
-                left, middle, right = st.columns(3)
-                left.metric(f"{ticker} Latest Close", f"{currency} {last:,.2f}")
-                middle.metric(f"{ticker} Window Change", f"{period_change:+.2f}%")
-                right.metric("Last Bar Date", prices_a.index[-1].strftime("%Y-%m-%d"))
+                    left, middle, right = st.columns(3)
+                    left.metric(f"{ticker} Latest Close", f"USD {last:,.2f}")
+                    middle.metric(f"{ticker} Window Change", f"{period_change:+.2f}%")
+                    right.metric("Last Bar Date", prices_a.index[-1].strftime("%Y-%m-%d"))
 
-                plot_cols = ["Close"]
-                if show_ma20:
-                    plot_cols.append("MA20")
-                if show_ma50:
-                    plot_cols.append("MA50")
-                st.line_chart(prices_a[plot_cols], height=340)
+                    plot_cols = ["Close"]
+                    if show_ma20:
+                        plot_cols.append("MA20")
+                    if show_ma50:
+                        plot_cols.append("MA50")
+                    st.line_chart(prices_a[plot_cols], height=340)
 
-                with st.expander(f"Show last 12 historical rows — {ticker} ({primary_title})"):
-                    st.dataframe(prices_a.tail(12), use_container_width=True)
-                st.caption("Daily bar may be provisional during a trading session. Verify before using them.")
-            else:
-                compare_title = ALL_COMPANIES.get(compare_ticker, compare_ticker)
-                first_a, last_a = float(prices_a["Close"].iloc[0]), float(prices_a["Close"].iloc[-1])
-                first_b, last_b = float(prices_b["Close"].iloc[0]), float(prices_b["Close"].iloc[-1])
-                chg_a = (last_a / first_a - 1) * 100 if first_a else 0.0
-                chg_b = (last_b / first_b - 1) * 100 if first_b else 0.0
-                curr_a = "PKR" if ticker.endswith(".KA") else "USD"
-                curr_b = "PKR" if compare_ticker.endswith(".KA") else "USD"
+                    with st.expander(f"Show last 12 historical rows — {ticker} ({primary_title})"):
+                        st.dataframe(prices_a.tail(12), use_container_width=True)
+                    st.caption("Daily bar may be provisional during a trading session. Verify before using them.")
+                else:
+                    compare_title = ALL_COMPANIES.get(compare_ticker, compare_ticker)
+                    first_a, last_a = float(prices_a["Close"].iloc[0]), float(prices_a["Close"].iloc[-1])
+                    first_b, last_b = float(prices_b["Close"].iloc[0]), float(prices_b["Close"].iloc[-1])
+                    chg_a = (last_a / first_a - 1) * 100 if first_a else 0.0
+                    chg_b = (last_b / first_b - 1) * 100 if first_b else 0.0
 
-                c1, c2, c3, c4 = st.columns(4)
-                c1.metric(f"{ticker} Close", f"{curr_a} {last_a:,.2f}", f"{chg_a:+.2f}%")
-                c2.metric(f"{compare_ticker} Close", f"{curr_b} {last_b:,.2f}", f"{chg_b:+.2f}%")
-                spread = chg_a - chg_b
-                leader = ticker if spread >= 0 else compare_ticker
-                c3.metric("Period Leader", leader, f"{abs(spread):.2f}% ahead")
-                c4.metric("Last Bar Date", prices_a.index[-1].strftime("%Y-%m-%d"))
+                    c1, c2, c3, c4 = st.columns(4)
+                    c1.metric(f"{ticker} Close", f"USD {last_a:,.2f}", f"{chg_a:+.2f}%")
+                    c2.metric(f"{compare_ticker} Close", f"USD {last_b:,.2f}", f"{chg_b:+.2f}%")
+                    spread = chg_a - chg_b
+                    leader = ticker if spread >= 0 else compare_ticker
+                    c3.metric("Period Leader", leader, f"{abs(spread):.2f}% ahead")
+                    c4.metric("Last Bar Date", prices_a.index[-1].strftime("%Y-%m-%d"))
 
-                norm_a = ((prices_a["Close"] / first_a) - 1.0) * 100.0
-                norm_b = ((prices_b["Close"] / first_b) - 1.0) * 100.0
-                comp_df = pd.DataFrame({
-                    f"{ticker} ({primary_title}) %": norm_a,
-                    f"{compare_ticker} ({compare_title}) %": norm_b,
-                }).dropna()
-
-                st.markdown(f"**Relative Return Comparison (%) — {ticker} vs {compare_ticker}**")
-                st.line_chart(comp_df, height=340)
-
-                with st.expander(f"Show side-by-side recent closing prices ({ticker} vs {compare_ticker})"):
-                    raw_comp = pd.DataFrame({
-                        f"{ticker} Close ({curr_a})": prices_a["Close"],
-                        f"{compare_ticker} Close ({curr_b})": prices_b["Close"],
+                    norm_a = ((prices_a["Close"] / first_a) - 1.0) * 100.0
+                    norm_b = ((prices_b["Close"] / first_b) - 1.0) * 100.0
+                    comp_df = pd.DataFrame({
+                        f"{ticker} ({primary_title}) %": norm_a,
+                        f"{compare_ticker} ({compare_title}) %": norm_b,
                     }).dropna()
-                    st.dataframe(raw_comp.tail(12), use_container_width=True)
-                st.caption("Educational visual comparison only. Verify market data before making any investment decision.")
-        except Exception as error:
-            st.warning(f"Yahoo Finance was unavailable: {error}")
+
+                    st.markdown(f"**Relative Return Comparison (%) — {ticker} vs {compare_ticker}**")
+                    st.line_chart(comp_df, height=340)
+
+                    with st.expander(f"Show side-by-side recent closing prices ({ticker} vs {compare_ticker})"):
+                        raw_comp = pd.DataFrame({
+                            f"{ticker} Close (USD)": prices_a["Close"],
+                            f"{compare_ticker} Close (USD)": prices_b["Close"],
+                        }).dropna()
+                        st.dataframe(raw_comp.tail(12), use_container_width=True)
+                    st.caption("Educational visual comparison only. Verify market data before making any investment decision.")
+            except Exception as error:
+                st.warning(f"Market data source was unavailable: {error}")
 
 with evidence_tab:
     st.subheader("Actual tool usage and member outputs")
@@ -1491,26 +1733,21 @@ with evidence_tab:
 with learn_tab:
     st.subheader("How the four-role research desk works")
     st.code(
-        "USER QUESTION (SINGLE OR SAME-MARKET A vs B)\n"
-        "              |\n"
-        "              v\n"
-        "    AGNO TEAM COORDINATOR\n"
-        "      |        |        |\n"
-        "      v        v        v\n"
-        " NEWS AGENT  STOCK    RISK &\n"
-        " (Yahoo RSS) AGENT  SENTIMENT\n"
-        "           (YFinance)   AGENT\n"
-        "              |\n"
-        "              v\n"
-        "  SYNTHESIZED RESEARCH NOTE\n"
-        "              |\n"
-        "              v\n"
-        " HUMAN SOURCE AND RISK REVIEW",
+        "FILTERS (MARKET -> INDEX -> SECTOR -> RISK -> SEARCH)\n"
+        "                         |\n"
+        "                         v\n"
+        "        AGNO TEAM COORDINATOR (GROQ LLM)\n"
+        "          |              |              |\n"
+        "          v              v              v\n"
+        "     NEWS AGENT     STOCK AGENT    RISK AGENT\n"
+        "     (US/PK RSS)    (Yahoo/PSX)  (Range & Risk)\n"
+        "                         |\n"
+        "                         v\n"
+        "            SYNTHESIZED RESEARCH BRIEF",
         language="text",
     )
-    st.markdown("**3 Specialists + 1 Coordinator:** News Researcher (articles/links), Stock Data Analyst (prices/fundamentals), and Risk & Sentiment Analyst (volatility/tone/risks) report to the Team Coordinator.")
-    st.markdown(f"**Coverage:** {len(USA_COMPANIES)} major USA companies + {len(PSX_COMPANIES)} major Pakistan (PSX) companies, plus custom ticker support.")
+    st.markdown("**Smart Screener Filters:** Filter across **100 equities** (50 USA + 50 PSX) by **Index** (`S&P 500`, `NASDAQ-100`, `Dow Jones`, `KSE-100`, `KMI-30`), **Sector**, **Risk Profile** (`Low`, `Medium`, `High`), and **Keyword**.")
     st.warning("No actual orders, trades, or portfolio transactions are performed by this application.")
 
 st.divider()
-st.caption("FinSight Pro | Engineered by Zohaib Ahmed Khan | Agno + Groq + Yahoo Finance | Educational research only")
+st.caption("FinSight Pro | Engineered by Zohaib Ahmed Khan | Agno + Groq + Yahoo Finance + Sarmaaya.pk | Educational research only")
