@@ -6,12 +6,17 @@ import re
 import ssl
 import urllib.parse
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta
 import pandas as pd
 import streamlit as st
 import yfinance as yf
 from dotenv import load_dotenv
-from financial_agent import build_financial_agents
+from financial_agent import (
+    build_financial_agents,
+    get_payouts_payload,
+    get_psx_ohlcv_df,
+    get_ratios_payload,
+)
 
 try:
     from fpdf import FPDF
@@ -617,6 +622,31 @@ st.markdown(
         color: #34d399;
     }
 
+    .ratio-row-card {
+        background: linear-gradient(145deg, rgba(10, 24, 42, 0.88) 0%, rgba(6, 15, 28, 0.94) 100%);
+        border: 1px solid rgba(45, 212, 191, 0.24);
+        border-radius: 11px;
+        padding: 10px 14px;
+        margin-bottom: 4px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .ratio-row-title {
+        font-weight: 650;
+        font-size: 13.5px;
+        color: #f8fafc;
+    }
+
+    .ratio-row-val {
+        font-family: 'JetBrains Mono', monospace;
+        font-weight: 700;
+        font-size: 13.5px;
+        color: #34d399;
+    }
+
     .sidebar-stack {
         display: grid;
         grid-template-columns: repeat(3, 1fr);
@@ -802,118 +832,166 @@ COMPANY_CATALOG = {
 ALL_COMPANIES = {
     t: f"{meta['name']} ({meta['sector']})" for t, meta in COMPANY_CATALOG.items()
 }
-USA_COMPANIES = {
-    t: ALL_COMPANIES[t] for t, meta in COMPANY_CATALOG.items() if meta["market"] == "USA"
-}
-PSX_COMPANIES = {
-    t: ALL_COMPANIES[t] for t, meta in COMPANY_CATALOG.items() if meta["market"] == "PSX"
-}
 
-# Verified Official Domains for all 100 Companies (HD Logo / Favicon Resolution)
 COMPANY_DOMAINS = {
-    # 50 USA Official Domains
-    "NVDA": "nvidia.com",
-    "AAPL": "apple.com",
-    "MSFT": "microsoft.com",
-    "GOOGL": "google.com",
-    "AMZN": "amazon.com",
-    "META": "meta.com",
-    "TSLA": "tesla.com",
-    "AMD": "amd.com",
-    "INTC": "intel.com",
-    "AVGO": "broadcom.com",
-    "QCOM": "qualcomm.com",
-    "MU": "micron.com",
-    "ARM": "arm.com",
-    "PLTR": "palantir.com",
-    "SNOW": "snowflake.com",
-    "CRWD": "crowdstrike.com",
-    "PANW": "paloaltonetworks.com",
-    "NOW": "servicenow.com",
-    "ADBE": "adobe.com",
-    "ORCL": "oracle.com",
-    "CRM": "salesforce.com",
-    "NFLX": "netflix.com",
-    "DIS": "thewaltdisneycompany.com",
-    "UBER": "uber.com",
-    "JPM": "jpmorganchase.com",
-    "BAC": "bankofamerica.com",
-    "GS": "goldmansachs.com",
-    "MS": "morganstanley.com",
-    "V": "visa.com",
-    "MA": "mastercard.com",
-    "PYPL": "paypal.com",
-    "COIN": "coinbase.com",
-    "XYZ": "block.xyz",
-    "WMT": "walmart.com",
-    "COST": "costco.com",
-    "HD": "homedepot.com",
-    "MCD": "mcdonalds.com",
-    "KO": "coca-colacompany.com",
-    "PEP": "pepsico.com",
-    "JNJ": "jnj.com",
-    "LLY": "lilly.com",
-    "UNH": "unitedhealthgroup.com",
-    "ABBV": "abbvie.com",
-    "MRK": "merck.com",
-    "PFE": "pfizer.com",
-    "XOM": "exxonmobil.com",
-    "CVX": "chevron.com",
-    "CAT": "caterpillar.com",
-    "GE": "geaerospace.com",
-    "BA": "boeing.com",
+    "NVDA": "nvidia.com", "AAPL": "apple.com", "MSFT": "microsoft.com", "GOOGL": "google.com",
+    "AMZN": "amazon.com", "META": "meta.com", "TSLA": "tesla.com", "AMD": "amd.com",
+    "INTC": "intel.com", "AVGO": "broadcom.com", "QCOM": "qualcomm.com", "MU": "micron.com",
+    "ARM": "arm.com", "PLTR": "palantir.com", "SNOW": "snowflake.com", "CRWD": "crowdstrike.com",
+    "PANW": "paloaltonetworks.com", "NOW": "servicenow.com", "ADBE": "adobe.com", "ORCL": "oracle.com",
+    "CRM": "salesforce.com", "NFLX": "netflix.com", "DIS": "thewaltdisneycompany.com", "UBER": "uber.com",
+    "JPM": "jpmorganchase.com", "BAC": "bankofamerica.com", "GS": "goldmansachs.com", "MS": "morganstanley.com",
+    "V": "visa.com", "MA": "mastercard.com", "PYPL": "paypal.com", "COIN": "coinbase.com",
+    "XYZ": "block.xyz", "WMT": "walmart.com", "COST": "costco.com", "HD": "homedepot.com",
+    "MCD": "mcdonalds.com", "KO": "coca-colacompany.com", "PEP": "pepsico.com", "JNJ": "jnj.com",
+    "LLY": "lilly.com", "UNH": "unitedhealthgroup.com", "ABBV": "abbvie.com", "MRK": "merck.com",
+    "PFE": "pfizer.com", "XOM": "exxonmobil.com", "CVX": "chevron.com", "CAT": "caterpillar.com",
+    "GE": "geaerospace.com", "BA": "boeing.com",
+    "SYS.KA": "systemsltd.com", "TRG.KA": "trgworld.com", "NETSOL.KA": "netsoltech.com",
+    "AVN.KA": "avanceon.ae", "LUCK.KA": "lucky-cement.com", "DGKC.KA": "dgcement.com",
+    "MLCF.KA": "kmlg.com", "FCCL.KA": "fccl.com.pk", "PIOC.KA": "pioneercement.com",
+    "CHCC.KA": "cheratcement.com", "KOHC.KA": "kohatcement.com", "MEBL.KA": "meezanbank.com",
+    "HBL.KA": "hbl.com", "UBL.KA": "ubldigital.com", "MCB.KA": "mcb.com.pk",
+    "BAFL.KA": "bankalfalah.com", "NBP.KA": "nbp.com.pk", "ABL.KA": "abl.com",
+    "FABL.KA": "faysalbank.com", "AKBL.KA": "askaribank.com", "OGDC.KA": "ogdcl.com",
+    "PPL.KA": "ppl.com.pk", "POL.KA": "pakoilfields.com", "MARI.KA": "marienergies.com.pk",
+    "PSO.KA": "psopk.com", "HUBC.KA": "hubpower.com", "KAPCO.KA": "kapco.com.pk",
+    "FFC.KA": "ffc.com.pk", "EFERT.KA": "engrofertilizers.com", "ENGRO.KA": "engro.com",
+    "EPCL.KA": "engropolymer.com", "LOTCHEM.KA": "lottechem.pk", "LCI.KA": "luckycore.com",
+    "ILP.KA": "interloop-pk.com", "NML.KA": "nishatmillsltd.com", "GATM.KA": "gulahmed.com",
+    "MUGHAL.KA": "mughalsteel.com", "ISL.KA": "isl.com.pk", "PAEL.KA": "pakelektron.com",
+    "SEARL.KA": "searlecompany.com", "GLAXO.KA": "pk.gsk.com", "HINOON.KA": "highnoon-labs.com",
+    "INDU.KA": "toyota-indus.com", "HCAR.KA": "honda.com.pk", "MTL.KA": "millat.com.pk",
+    "PTC.KA": "ptcl.com.pk", "NESTLE.KA": "nestle.pk", "COLG.KA": "colgatepalmolive.com.pk",
+    "NATF.KA": "nfoods.com", "UNITY.KA": "unityfoods.pk",
+}
 
-    # 50 PSX Official Domains
-    "SYS.KA": "systemsltd.com",
-    "TRG.KA": "trgworld.com",
-    "NETSOL.KA": "netsoltech.com",
-    "AVN.KA": "avanceon.ae",
-    "LUCK.KA": "lucky-cement.com",
-    "DGKC.KA": "dgcement.com",
-    "MLCF.KA": "kmlg.com",
-    "FCCL.KA": "fccl.com.pk",
-    "PIOC.KA": "pioneercement.com",
-    "CHCC.KA": "cheratcement.com",
-    "KOHC.KA": "kohatcement.com",
-    "MEBL.KA": "meezanbank.com",
-    "HBL.KA": "hbl.com",
-    "UBL.KA": "ubldigital.com",
-    "MCB.KA": "mcb.com.pk",
-    "BAFL.KA": "bankalfalah.com",
-    "NBP.KA": "nbp.com.pk",
-    "ABL.KA": "abl.com",
-    "FABL.KA": "faysalbank.com",
-    "AKBL.KA": "askaribank.com",
-    "OGDC.KA": "ogdcl.com",
-    "PPL.KA": "ppl.com.pk",
-    "POL.KA": "pakoilfields.com",
-    "MARI.KA": "marienergies.com.pk",
-    "PSO.KA": "psopk.com",
-    "HUBC.KA": "hubpower.com",
-    "KAPCO.KA": "kapco.com.pk",
-    "FFC.KA": "ffc.com.pk",
-    "EFERT.KA": "engrofertilizers.com",
-    "ENGRO.KA": "engro.com",
-    "EPCL.KA": "engropolymer.com",
-    "LOTCHEM.KA": "lottechem.pk",
-    "LCI.KA": "luckycore.com",
-    "ILP.KA": "interloop-pk.com",
-    "NML.KA": "nishatmillsltd.com",
-    "GATM.KA": "gulahmed.com",
-    "MUGHAL.KA": "mughalsteel.com",
-    "ISL.KA": "isl.com.pk",
-    "PAEL.KA": "pakelektron.com",
-    "SEARL.KA": "searlecompany.com",
-    "GLAXO.KA": "pk.gsk.com",
-    "HINOON.KA": "highnoon-labs.com",
-    "INDU.KA": "toyota-indus.com",
-    "HCAR.KA": "honda.com.pk",
-    "MTL.KA": "millat.com.pk",
-    "PTC.KA": "ptcl.com.pk",
-    "NESTLE.KA": "nestle.pk",
-    "COLG.KA": "colgatepalmolive.com.pk",
-    "NATF.KA": "nfoods.com",
-    "UNITY.KA": "unityfoods.pk",
+RATIO_GUIDES = {
+    "eps": {
+        "label": "Earnings per Share (EPS)",
+        "group": "Per Share & Payout",
+        "meaning": "The portion of a company's net profit earned for each individual share.",
+        "benchmark": "Steady or growing EPS over time signals strong earning power.",
+        "caution": "One-time gains or share buybacks can temporarily boost EPS.",
+    },
+    "book_value": {
+        "label": "Book Value per Share",
+        "group": "Per Share & Payout",
+        "meaning": "The accounting net asset value (assets minus liabilities) behind each share.",
+        "benchmark": "Rising book value per share shows growing balance-sheet equity.",
+        "caution": "Software and brand-driven firms often have lower book values because intangible assets are excluded.",
+    },
+    "payout_ratio": {
+        "label": "Cash Payout Ratio (%)",
+        "group": "Per Share & Payout",
+        "meaning": "The percentage of net profit paid out to shareholders as cash dividends.",
+        "benchmark": "Around 30% to 60% is often viewed as balanced, depending on the sector.",
+        "caution": "A ratio above 100% means the company is paying out more than it earns, which may not be sustainable.",
+    },
+    "gross_margin": {
+        "label": "Gross Profit Margin (%)",
+        "group": "Profitability Margins",
+        "meaning": "The percentage of revenue left after subtracting direct production or service costs.",
+        "benchmark": "Higher margins reflect stronger pricing power and production efficiency.",
+        "caution": "Always compare within the same industry—retailers naturally have lower margins than software firms.",
+    },
+    "net_margin": {
+        "label": "Net Profit Margin (%)",
+        "group": "Profitability Margins",
+        "meaning": "The percentage of revenue remaining as actual profit after all expenses, interest, and taxes.",
+        "benchmark": "Higher and stable net margins indicate strong overall cost control.",
+        "caution": "One-off tax credits or non-operating gains can temporarily distort a single period's margin.",
+    },
+    "pe_ratio": {
+        "label": "Price to Earnings (P/E)",
+        "group": "Valuation Multiples",
+        "meaning": "How much investors are paying for every 1 unit of annual earnings.",
+        "benchmark": "Lower P/E can indicate a cheaper valuation, while higher P/E often reflects higher growth expectations.",
+        "caution": "A very low P/E can be a value trap if earnings are shrinking or business risk is high.",
+    },
+    "pb_ratio": {
+        "label": "Price to Book (P/B)",
+        "group": "Valuation Multiples",
+        "meaning": "Compares a stock's market price to its accounting book value per share.",
+        "benchmark": "Commonly used to value banks and asset-heavy businesses.",
+        "caution": "Less useful on its own for asset-light technology or service companies.",
+    },
+    "ps_ratio": {
+        "label": "Price to Sales (P/S)",
+        "group": "Valuation Multiples",
+        "meaning": "Compares a company's market value to its annual revenue.",
+        "benchmark": "Lower P/S can signal a lower revenue valuation multiple.",
+        "caution": "A low P/S is not attractive if the company has weak or negative profit margins.",
+    },
+    "div_yield": {
+        "label": "Dividend Yield (%)",
+        "group": "Valuation Multiples",
+        "meaning": "The annual cash dividend return expressed as a percentage of the current share price.",
+        "benchmark": "Steady yields attract income-focused investors.",
+        "caution": "An unusually high yield can happen simply because the share price dropped sharply.",
+    },
+    "roe": {
+        "label": "Return on Equity (ROE %)",
+        "group": "Management Efficiency",
+        "meaning": "How much profit the company generates from shareholders' equity capital.",
+        "benchmark": "15% or higher is generally considered solid when compared with sector peers.",
+        "caution": "Heavy borrowing (high debt) can artificially inflate ROE.",
+    },
+    "roa": {
+        "label": "Return on Assets (ROA %)",
+        "group": "Management Efficiency",
+        "meaning": "How efficiently the company uses its total assets to generate net profit.",
+        "benchmark": "Higher ROA shows strong asset productivity.",
+        "caution": "Capital-intensive industries like steel, cement, and utilities naturally have lower ROA.",
+    },
+    "current_ratio": {
+        "label": "Current Ratio (Times)",
+        "group": "Liquidity & Solvency",
+        "meaning": "Measures whether short-term assets are enough to cover short-term liabilities due within one year.",
+        "benchmark": "Above 1.0x generally indicates healthy short-term liquidity.",
+        "caution": "A very high ratio may sometimes point to slow-moving inventory or idle cash.",
+    },
+    "debt_to_equity": {
+        "label": "Debt to Equity",
+        "group": "Liquidity & Solvency",
+        "meaning": "Compares total debt to shareholders' equity to show how much the business relies on borrowing.",
+        "benchmark": "Lower values generally mean lower debt risk and interest burden.",
+        "caution": "Banks and financial institutions naturally operate with higher leverage than industrial firms.",
+    },
+    "interest_cover": {
+        "label": "Interest Cover (Times)",
+        "group": "Liquidity & Solvency",
+        "meaning": "How many times operating profit can cover the company's interest payments on debt.",
+        "benchmark": "Higher coverage indicates comfortable debt-servicing ability.",
+        "caution": "Low interest coverage creates pressure if interest rates rise or earnings dip.",
+    },
+}
+
+PAYOUT_GUIDES = {
+    "latest_dps": {
+        "label": "Latest Dividend / Payout",
+        "meaning": "The most recent cash dividend or corporate payout announced per share.",
+        "benchmark": "Consistent or growing payouts signal steady cash generation.",
+        "caution": "Special one-time dividends should not be assumed to repeat every year.",
+    },
+    "div_yield": {
+        "label": "Dividend Yield (%)",
+        "meaning": "Annual dividend income as a percentage of the current share price.",
+        "benchmark": "Best evaluated alongside payout consistency and earnings coverage.",
+        "caution": "A sharp drop in share price can make the yield look artificially high.",
+    },
+    "payout_ratio": {
+        "label": "Cash Payout Ratio (%)",
+        "meaning": "The share of net earnings distributed to investors as cash dividends.",
+        "benchmark": "Moderate payout ratios leave room for both shareholder income and business reinvestment.",
+        "caution": "Payouts above 100% of earnings may face cuts if profits slow down.",
+    },
+    "bonus_right_note": {
+        "label": "Bonus Shares & Right Issues",
+        "meaning": "Bonus shares give free extra shares from reserves; right issues offer existing shareholders the option to buy new shares.",
+        "benchmark": "Bonus issues increase share count while adjusting the share price proportionally.",
+        "caution": "Always account for bonus or right adjustments when comparing past share prices or EPS.",
+    },
 }
 
 
@@ -924,7 +1002,6 @@ def filter_companies(
     risk_filter: str = "All Risk Levels",
     keyword: str = "",
 ) -> dict:
-    """Filter 100-company catalog dynamically by Market, Index, Sector, Risk level, and Keyword."""
     clean_risk = risk_filter.split(" ")[0] if risk_filter != "All Risk Levels" else "All"
     q = (keyword or "").strip().lower()
     matched = {}
@@ -1121,18 +1198,131 @@ def render_result_logos(subject_label: str):
             )
 
 
+def _render_ratio_item_with_dropdown(key: str, val_str: str):
+    meta = RATIO_GUIDES[key]
+    st.markdown(
+        f"""
+        <div class="ratio-row-card">
+            <span class="ratio-row-title">{meta['label']}</span>
+            <span class="ratio-row-val">{val_str}</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    with st.expander(f"What does {meta['label']} mean?", expanded=False):
+        st.markdown(
+            f"- **Definition:** {meta['meaning']}\n"
+            f"- **Benchmark:** {meta['benchmark']}\n"
+            f"- **Caution:** {meta['caution']}"
+        )
+
+
+def _render_ratios_tab(primary_ticker: str, compare_ticker: str | None):
+    st.subheader("📐 Financial Ratios")
+    p_data = get_ratios_payload(primary_ticker)
+    has_compare = bool(compare_ticker and compare_ticker.strip() and compare_ticker.upper() != primary_ticker.upper())
+    c_data = get_ratios_payload(compare_ticker) if has_compare else None
+
+    groups = []
+    for _, g in RATIO_GUIDES.items():
+        if g["group"] not in groups:
+            groups.append(g["group"])
+
+    if has_compare and c_data:
+        st.caption(f"Side-by-Side Comparison: **{p_data['ticker']}** ({p_data['source_label']}) vs **{c_data['ticker']}** ({c_data['source_label']})")
+        for grp in groups:
+            st.markdown(f"#### {grp}")
+            grp_keys = [k for k, g in RATIO_GUIDES.items() if g["group"] == grp]
+            rows = []
+            for k in grp_keys:
+                meta = RATIO_GUIDES[k]
+                rows.append({
+                    "Ratio": meta["label"],
+                    f"{p_data['ticker']}": p_data.get(k, "N/A"),
+                    f"{c_data['ticker']}": c_data.get(k, "N/A"),
+                })
+            st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+
+            with st.expander(f"Ratio Definitions & Guide — {grp}", expanded=False):
+                for k in grp_keys:
+                    meta = RATIO_GUIDES[k]
+                    st.markdown(
+                        f"**{meta['label']}** — {meta['meaning']}  \n"
+                        f"*Benchmark:* {meta['benchmark']} | *Caution:* {meta['caution']}"
+                    )
+    else:
+        st.caption(f"Primary Company: **{p_data['ticker']}** ({p_data['company']}) · Source: **{p_data['source_label']}**")
+        for grp in groups:
+            st.markdown(f"#### {grp}")
+            grp_keys = [k for k, g in RATIO_GUIDES.items() if g["group"] == grp]
+            cols = st.columns(2)
+            for idx, k in enumerate(grp_keys):
+                with cols[idx % 2]:
+                    _render_ratio_item_with_dropdown(k, p_data.get(k, "N/A"))
+
+
+def _render_payouts_tab(primary_ticker: str, compare_ticker: str | None):
+    st.subheader("💰 Payouts & Dividends")
+    p_pay = get_payouts_payload(primary_ticker)
+    p_rat = get_ratios_payload(primary_ticker)
+    has_compare = bool(compare_ticker and compare_ticker.strip() and compare_ticker.upper() != primary_ticker.upper())
+    c_pay = get_payouts_payload(compare_ticker) if has_compare else None
+    c_rat = get_ratios_payload(compare_ticker) if has_compare else None
+
+    if has_compare and c_pay and c_rat:
+        st.caption(f"Side-by-Side Payout Comparison: **{p_pay['ticker']}** vs **{c_pay['ticker']}**")
+        comp_df = pd.DataFrame([
+            {"Metric": "Source", p_pay["ticker"]: p_pay["source_label"], c_pay["ticker"]: c_pay["source_label"]},
+            {"Metric": "Latest Dividend / Payout", p_pay["ticker"]: p_pay["latest_dps"], c_pay["ticker"]: c_pay["latest_dps"]},
+            {"Metric": "Dividend Yield (%)", p_pay["ticker"]: p_rat.get("div_yield", "N/A"), c_pay["ticker"]: c_rat.get("div_yield", "N/A")},
+            {"Metric": "Cash Payout Ratio (%)", p_pay["ticker"]: p_rat.get("payout_ratio", "N/A"), c_pay["ticker"]: c_rat.get("payout_ratio", "N/A")},
+            {"Metric": "Latest Date", p_pay["ticker"]: p_pay["last_date"], c_pay["ticker"]: c_pay["last_date"]},
+        ])
+        st.dataframe(comp_df, use_container_width=True, hide_index=True)
+
+        col_l, col_r = st.columns(2)
+        with col_l:
+            st.markdown(f"**{p_pay['ticker']} — Payout History**")
+            if p_pay["history_rows"]:
+                st.dataframe(pd.DataFrame(p_pay["history_rows"]), use_container_width=True, hide_index=True)
+            else:
+                st.info(f"No live payout rows available for {p_pay['ticker']} (N/A).")
+        with col_r:
+            st.markdown(f"**{c_pay['ticker']} — Payout History**")
+            if c_pay["history_rows"]:
+                st.dataframe(pd.DataFrame(c_pay["history_rows"]), use_container_width=True, hide_index=True)
+            else:
+                st.info(f"No live payout rows available for {c_pay['ticker']} (N/A).")
+    else:
+        st.caption(f"Primary Company: **{p_pay['ticker']}** ({p_pay['company']}) · Source: **{p_pay['source_label']}**")
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("Latest Dividend / Payout", p_pay["latest_dps"])
+        m2.metric("Dividend Yield", p_rat.get("div_yield", "N/A"))
+        m3.metric("Cash Payout Ratio", p_rat.get("payout_ratio", "N/A"))
+        m4.metric("Latest Date", p_pay["last_date"])
+
+        st.markdown("#### Payout History")
+        if p_pay["history_rows"]:
+            st.dataframe(pd.DataFrame(p_pay["history_rows"]), use_container_width=True, hide_index=True)
+        else:
+            st.info(f"No live payout history rows available right now for {p_pay['ticker']} (N/A).")
+
+    st.markdown("#### Payout Terms & Definitions")
+    guide_cols = st.columns(2)
+    for idx, (_, g_meta) in enumerate(PAYOUT_GUIDES.items()):
+        with guide_cols[idx % 2]:
+            with st.expander(f"What is {g_meta['label']}?", expanded=False):
+                st.markdown(
+                    f"- **Definition:** {g_meta['meaning']}\n"
+                    f"- **Benchmark:** {g_meta['benchmark']}\n"
+                    f"- **Caution:** {g_meta['caution']}"
+                )
+
+
 def clean_pdf_text(text: str) -> str:
     replacements = {
-        "—": "-",
-        "–": "-",
-        "’": "'",
-        "‘": "'",
-        "“": '"',
-        "”": '"',
-        "•": "-",
-        "\u202f": " ",
-        "\u00a0": " ",
-        "\u2011": "-",
+        "—": "-", "–": "-", "’": "'", "‘": "'", "“": '"', "”": '"',
+        "•": "-", "\u202f": " ", "\u00a0": " ", "\u2011": "-",
     }
     for old, new in replacements.items():
         text = text.replace(old, new)
@@ -1230,7 +1420,7 @@ def generate_pdf_bytes(result: dict) -> bytes:
         usable_w,
         4.5,
         clean_pdf_text(
-            "Generated by FinSight Pro (Engineered by Zohaib Ahmed Khan | Agno + Groq + Yahoo Finance + Sarmaaya.pk) for educational research only. "
+            "Generated by FinSight Pro (Engineered by Zohaib Ahmed Khan | Agno + Groq + Yahoo Finance + psxdata) for educational research only. "
             "Not personalized investment advice. Verify all market figures and sources independently."
         ),
     )
@@ -1243,7 +1433,18 @@ def generate_pdf_bytes(result: dict) -> bytes:
 def load_prices(ticker, period):
     clean = (ticker or "").strip().upper()
     if is_psx_ticker(clean):
-        return pd.DataFrame()
+        days_map = {"1mo": 32, "3mo": 95, "6mo": 185, "1y": 370}
+        days = days_map.get(period, 95)
+        start_str = (datetime.now() - timedelta(days=days)).strftime("%Y-%m-%d")
+        psx_df = get_psx_ohlcv_df(clean, start=start_str)
+        if psx_df.empty:
+            return pd.DataFrame()
+        df = psx_df.rename(columns={"close": "Close", "volume": "Volume"})
+        cols = ["Close"] + (["Volume"] if "Volume" in df.columns else [])
+        df = df[cols].dropna(subset=["Close"]).copy()
+        df["MA20"] = df["Close"].rolling(window=20, min_periods=1).mean()
+        df["MA50"] = df["Close"].rolling(window=50, min_periods=1).mean()
+        return df
 
     prices = yf.Ticker(clean).history(period=period, interval="1d", auto_adjust=False)
     if prices.empty:
@@ -1396,7 +1597,7 @@ with st.sidebar:
         ["Team: News + Finance + Risk", "Stock specialist", "News specialist", "Risk & Sentiment specialist"],
         index=0,
     )
-    period = st.selectbox("Chart history (USA)", ["1mo", "3mo", "6mo", "1y"], index=1)
+    period = st.selectbox("Chart history", ["1mo", "3mo", "6mo", "1y"], index=1)
     if st.button("Clear AI result", use_container_width=True):
         st.session_state.pop("agent_result", None)
         st.rerun()
@@ -1449,8 +1650,13 @@ quick_prompts = {
     "News & sentiment": "Find recent relevant news, sentiment tone, and implications with dates and sources.",
 }
 
-report_tab, chart_tab, evidence_tab, learn_tab = st.tabs([
-    "🧠 Ask the Agents", "📊 Market Chart (USA)", "🔍 Actual Agent Activity", "🎓 How the System Works"
+report_tab, chart_tab, ratios_tab, payouts_tab, evidence_tab, learn_tab = st.tabs([
+    "🧠 Ask the Agents",
+    "📊 Market Chart",
+    "📐 Financial Ratios",
+    "💰 Payouts & Dividends",
+    "🔍 Actual Agent Activity",
+    "🎓 How the System Works",
 ])
 
 with report_tab:
@@ -1616,99 +1822,107 @@ with report_tab:
 with chart_tab:
     primary_title = ALL_COMPANIES.get(ticker, ticker)
     is_compare_mode = bool(compare_ticker and compare_ticker != ticker)
+    curr_unit = "PKR" if is_psx_ticker(ticker) else "USD"
+    src_note = (
+        "psxdata (PSX Market Data — unadjusted historical bars)"
+        if is_psx_ticker(ticker)
+        else "Yahoo Finance US Market Data"
+    )
 
-    if is_psx_ticker(ticker):
-        render_company_badge(ticker, "Selected PSX Company", variant="emerald")
-        st.info("Historical charts are currently enabled for USA equities (Yahoo Finance). For Pakistan PSX stocks, use the **Ask the Agents** tab for live Sarmaaya.pk & SCS Trade market metrics, ratios, and news.")
+    if is_compare_mode:
+        b_col1, b_col2 = st.columns(2)
+        with b_col1:
+            render_company_badge(ticker, "Primary Company", variant="emerald")
+        with b_col2:
+            render_company_badge(compare_ticker, "Comparison Company", variant="amber")
+        compare_title = ALL_COMPANIES.get(compare_ticker, compare_ticker)
+        st.subheader(f"Comparison Chart: {ticker} ({primary_title}) vs {compare_ticker} ({compare_title}) — {period}")
+        st.caption(f"Normalized % performance chart ({src_note}).")
     else:
-        if is_compare_mode:
-            b_col1, b_col2 = st.columns(2)
-            with b_col1:
-                render_company_badge(ticker, "Primary Company", variant="emerald")
-            with b_col2:
-                render_company_badge(compare_ticker, "Comparison Company", variant="amber")
-            compare_title = ALL_COMPANIES.get(compare_ticker, compare_ticker)
-            st.subheader(f"Comparison Chart: {ticker} ({primary_title}) vs {compare_ticker} ({compare_title}) — {period}")
-            st.caption("Normalized % performance chart (Yahoo Finance US Market Data).")
-        else:
-            render_company_badge(ticker, "Selected Company", variant="emerald")
-            st.subheader(f"{ticker} — {primary_title} ({period})")
-            st.caption("This chart pulls historical prices directly from Yahoo Finance via Python. It is not generated by the LLM.")
-            col_ma1, col_ma2 = st.columns(2)
-            show_ma20 = col_ma1.checkbox("Show MA20", value=True)
-            show_ma50 = col_ma2.checkbox("Show MA50", value=True)
+        render_company_badge(ticker, "Selected Company", variant="emerald")
+        st.subheader(f"{ticker} — {primary_title} ({period})")
+        st.caption(f"This chart pulls historical prices directly from {src_note} via Python. It is not generated by the LLM.")
+        col_ma1, col_ma2 = st.columns(2)
+        show_ma20 = col_ma1.checkbox("Show MA20", value=True)
+        show_ma50 = col_ma2.checkbox("Show MA50", value=True)
 
-        chart_key = (ticker, compare_ticker if is_compare_mode else None, period)
-        if st.button("Load / Refresh Price History", use_container_width=True):
-            load_prices.clear()
-            st.session_state.chart_selection = chart_key
+    chart_key = (ticker, compare_ticker if is_compare_mode else None, period)
+    if st.button("Load / Refresh Price History", use_container_width=True):
+        load_prices.clear()
+        st.session_state.chart_selection = chart_key
 
-        if st.session_state.get("chart_selection") != chart_key:
-            st.info("Click Load / Refresh Price History to request actual market data.")
-        else:
-            try:
-                with st.spinner("Reading available historical prices..."):
-                    prices_a = load_prices(ticker, period)
-                    prices_b = load_prices(compare_ticker, period) if is_compare_mode else pd.DataFrame()
+    if st.session_state.get("chart_selection") != chart_key:
+        st.info("Click Load / Refresh Price History to request actual market data.")
+    else:
+        try:
+            with st.spinner("Reading available historical prices..."):
+                prices_a = load_prices(ticker, period)
+                prices_b = load_prices(compare_ticker, period) if is_compare_mode else pd.DataFrame()
 
-                if prices_a.empty:
-                    st.warning(f"No historical prices were returned for {ticker} ({primary_title}) in period {period}.")
-                elif is_compare_mode and prices_b.empty:
-                    st.warning(f"No historical prices were returned for {compare_ticker} ({ALL_COMPANIES.get(compare_ticker, compare_ticker)}) in period {period}.")
-                elif not is_compare_mode:
-                    first = float(prices_a["Close"].iloc[0])
-                    last = float(prices_a["Close"].iloc[-1])
-                    period_change = (last / first - 1) * 100 if first else 0.0
+            if prices_a.empty:
+                st.warning(f"No historical prices were returned for {ticker} ({primary_title}) in period {period}.")
+            elif is_compare_mode and prices_b.empty:
+                st.warning(f"No historical prices were returned for {compare_ticker} ({ALL_COMPANIES.get(compare_ticker, compare_ticker)}) in period {period}.")
+            elif not is_compare_mode:
+                first = float(prices_a["Close"].iloc[0])
+                last = float(prices_a["Close"].iloc[-1])
+                period_change = (last / first - 1) * 100 if first else 0.0
 
-                    left, middle, right = st.columns(3)
-                    left.metric(f"{ticker} Latest Close", f"USD {last:,.2f}")
-                    middle.metric(f"{ticker} Window Change", f"{period_change:+.2f}%")
-                    right.metric("Last Bar Date", prices_a.index[-1].strftime("%Y-%m-%d"))
+                left, middle, right = st.columns(3)
+                left.metric(f"{ticker} Latest Close", f"{curr_unit} {last:,.2f}")
+                middle.metric(f"{ticker} Window Change", f"{period_change:+.2f}%")
+                right.metric("Last Bar Date", prices_a.index[-1].strftime("%Y-%m-%d"))
 
-                    plot_cols = ["Close"]
-                    if show_ma20:
-                        plot_cols.append("MA20")
-                    if show_ma50:
-                        plot_cols.append("MA50")
-                    st.line_chart(prices_a[plot_cols], height=340)
+                plot_cols = ["Close"]
+                if show_ma20:
+                    plot_cols.append("MA20")
+                if show_ma50:
+                    plot_cols.append("MA50")
+                st.line_chart(prices_a[plot_cols], height=340)
 
-                    with st.expander(f"Show last 12 historical rows — {ticker} ({primary_title})"):
-                        st.dataframe(prices_a.tail(12), use_container_width=True)
-                    st.caption("Daily bar may be provisional during a trading session. Verify before using them.")
-                else:
-                    compare_title = ALL_COMPANIES.get(compare_ticker, compare_ticker)
-                    first_a, last_a = float(prices_a["Close"].iloc[0]), float(prices_a["Close"].iloc[-1])
-                    first_b, last_b = float(prices_b["Close"].iloc[0]), float(prices_b["Close"].iloc[-1])
-                    chg_a = (last_a / first_a - 1) * 100 if first_a else 0.0
-                    chg_b = (last_b / first_b - 1) * 100 if first_b else 0.0
+                with st.expander(f"Show last 12 historical rows — {ticker} ({primary_title})"):
+                    st.dataframe(prices_a.tail(12), use_container_width=True)
+                st.caption("Daily bar may be provisional during a trading session. Verify before using them.")
+            else:
+                compare_title = ALL_COMPANIES.get(compare_ticker, compare_ticker)
+                first_a, last_a = float(prices_a["Close"].iloc[0]), float(prices_a["Close"].iloc[-1])
+                first_b, last_b = float(prices_b["Close"].iloc[0]), float(prices_b["Close"].iloc[-1])
+                chg_a = (last_a / first_a - 1) * 100 if first_a else 0.0
+                chg_b = (last_b / first_b - 1) * 100 if first_b else 0.0
 
-                    c1, c2, c3, c4 = st.columns(4)
-                    c1.metric(f"{ticker} Close", f"USD {last_a:,.2f}", f"{chg_a:+.2f}%")
-                    c2.metric(f"{compare_ticker} Close", f"USD {last_b:,.2f}", f"{chg_b:+.2f}%")
-                    spread = chg_a - chg_b
-                    leader = ticker if spread >= 0 else compare_ticker
-                    c3.metric("Period Leader", leader, f"{abs(spread):.2f}% ahead")
-                    c4.metric("Last Bar Date", prices_a.index[-1].strftime("%Y-%m-%d"))
+                c1, c2, c3, c4 = st.columns(4)
+                c1.metric(f"{ticker} Close", f"{curr_unit} {last_a:,.2f}", f"{chg_a:+.2f}%")
+                c2.metric(f"{compare_ticker} Close", f"{curr_unit} {last_b:,.2f}", f"{chg_b:+.2f}%")
+                spread = chg_a - chg_b
+                leader = ticker if spread >= 0 else compare_ticker
+                c3.metric("Period Leader", leader, f"{abs(spread):.2f}% ahead")
+                c4.metric("Last Bar Date", prices_a.index[-1].strftime("%Y-%m-%d"))
 
-                    norm_a = ((prices_a["Close"] / first_a) - 1.0) * 100.0
-                    norm_b = ((prices_b["Close"] / first_b) - 1.0) * 100.0
-                    comp_df = pd.DataFrame({
-                        f"{ticker} ({primary_title}) %": norm_a,
-                        f"{compare_ticker} ({compare_title}) %": norm_b,
+                norm_a = ((prices_a["Close"] / first_a) - 1.0) * 100.0
+                norm_b = ((prices_b["Close"] / first_b) - 1.0) * 100.0
+                comp_df = pd.DataFrame({
+                    f"{ticker} ({primary_title}) %": norm_a,
+                    f"{compare_ticker} ({compare_title}) %": norm_b,
+                }).dropna()
+
+                st.markdown(f"**Relative Return Comparison (%) — {ticker} vs {compare_ticker}**")
+                st.line_chart(comp_df, height=340)
+
+                with st.expander(f"Show side-by-side recent closing prices ({ticker} vs {compare_ticker})"):
+                    raw_comp = pd.DataFrame({
+                        f"{ticker} Close ({curr_unit})": prices_a["Close"],
+                        f"{compare_ticker} Close ({curr_unit})": prices_b["Close"],
                     }).dropna()
+                    st.dataframe(raw_comp.tail(12), use_container_width=True)
+                st.caption("Educational visual comparison only. Verify market data before making any investment decision.")
+        except Exception as error:
+            st.warning(f"Market data source was unavailable: {error}")
 
-                    st.markdown(f"**Relative Return Comparison (%) — {ticker} vs {compare_ticker}**")
-                    st.line_chart(comp_df, height=340)
+with ratios_tab:
+    _render_ratios_tab(ticker, compare_ticker)
 
-                    with st.expander(f"Show side-by-side recent closing prices ({ticker} vs {compare_ticker})"):
-                        raw_comp = pd.DataFrame({
-                            f"{ticker} Close (USD)": prices_a["Close"],
-                            f"{compare_ticker} Close (USD)": prices_b["Close"],
-                        }).dropna()
-                        st.dataframe(raw_comp.tail(12), use_container_width=True)
-                    st.caption("Educational visual comparison only. Verify market data before making any investment decision.")
-            except Exception as error:
-                st.warning(f"Market data source was unavailable: {error}")
+with payouts_tab:
+    _render_payouts_tab(ticker, compare_ticker)
 
 with evidence_tab:
     st.subheader("Actual tool usage and member outputs")
@@ -1750,4 +1964,4 @@ with learn_tab:
     st.warning("No actual orders, trades, or portfolio transactions are performed by this application.")
 
 st.divider()
-st.caption("FinSight Pro | Engineered by Zohaib Ahmed Khan | Agno + Groq + Yahoo Finance + Sarmaaya.pk | Educational research only")
+st.caption("FinSight Pro | Engineered by Zohaib Ahmed Khan | Agno + Groq + Yahoo Finance + psxdata | Educational research only")
